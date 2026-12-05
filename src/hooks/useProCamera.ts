@@ -16,6 +16,7 @@ import {
 import type { FlashMode, HdrSupport } from '@/types/camera';
 import type { Capture } from '@/types/media';
 import { neutralZoom } from '@/utils/cameraLenses';
+import type { CameraLifecycleEvent } from '@/utils/cameraRecovery';
 import { photoHdrSupport, shouldRequestPhotoHdr } from '@/utils/photoHdr';
 
 const DEFAULT_PHOTO_RESOLUTION: Size = CommonResolutions.UHD_4_3;
@@ -29,6 +30,7 @@ interface UseProCameraOptions {
   flash: FlashMode;
   hdrEnabled: boolean;
   isActive: boolean;
+  onLifecycle: (event: CameraLifecycleEvent, cause?: Error) => void;
 }
 
 type ProCameraBindings = Omit<CameraProps, 'device'>;
@@ -97,6 +99,7 @@ export function useProCamera({
   flash,
   hdrEnabled,
   isActive,
+  onLifecycle,
 }: UseProCameraOptions): ProCameraApi {
   const permission = useCameraPermission();
 
@@ -170,27 +173,36 @@ export function useProCamera({
 
   const handleStarted = useCallback(() => {
     if (currentConfiguration.current !== configuration) return;
+    onLifecycle('started');
     setStarted(session);
     setError(null);
-  }, [session, configuration]);
+  }, [session, configuration, onLifecycle]);
 
   const handleStopped = useCallback(() => {
+    if (currentConfiguration.current !== configuration) return;
+    onLifecycle('stopped');
     setStarted((current) => (current === session ? null : current));
-  }, [session]);
+  }, [session, configuration, onLifecycle]);
 
   const handleError = useCallback(
     (cause: Error) => {
       if (currentConfiguration.current !== configuration) return;
+      onLifecycle('error', cause);
+      // A controller promise can reject after onStarted has already arrived.
+      // Persistent startup failure is surfaced by the bounded timeout; capture
+      // failures are reported separately by capture().
+      if (!isActive || cause.message.includes('Camera is not active')) return;
       setError(cause.message);
     },
-    [configuration],
+    [configuration, isActive, onLifecycle],
   );
 
   const handleConfigured = useCallback(() => {
     if (currentConfiguration.current !== configuration) return;
+    onLifecycle('configured');
     setConfigured(configuration);
     setError(null);
-  }, [configuration]);
+  }, [configuration, onLifecycle]);
 
   const handleSessionConfigSelected = useCallback(
     (config: CameraSessionConfig) => {
@@ -232,13 +244,13 @@ export function useProCamera({
     } catch (cause) {
       const message =
         cause instanceof Error ? cause.message : 'The camera failed to capture a photo.';
-      setError(message);
+      if (currentConfiguration.current === configuration) setError(message);
       throw new Error(message, { cause });
     } finally {
       capturingRef.current = false;
       setIsCapturing(false);
     }
-  }, [device, flash, isReady, photoOutput]);
+  }, [configuration, device, flash, isReady, photoOutput]);
 
   const clearError = useCallback(() => setError(null), []);
 
@@ -247,7 +259,9 @@ export function useProCamera({
       isActive,
       outputs,
       constraints,
-      zoom,
+      // VisionCamera sets zoom as soon as the controller exists, before the
+      // session necessarily starts. Defer that operation until both callbacks.
+      zoom: isReady ? zoom : undefined,
       onStarted: handleStarted,
       onConfigured: handleConfigured,
       onStopped: handleStopped,
@@ -262,6 +276,7 @@ export function useProCamera({
       handleStarted,
       handleStopped,
       isActive,
+      isReady,
       outputs,
       zoom,
     ],

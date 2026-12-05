@@ -8,6 +8,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import {
   ActivityIndicator,
   Alert,
+  AppState,
   Linking,
   Platform,
   Pressable,
@@ -36,6 +37,7 @@ import type { ComparisonCapture } from '@/types/media';
 import type { RootStackParamList } from '@/types/navigation';
 import { createCameraDiagnosticGate, diagnosticCameraId } from '@/utils/cameraDiagnostics';
 import { cameraAttempts, getRearLenses, isLogicalLens, resolveLens } from '@/utils/cameraLenses';
+import { createCameraRecovery, type CameraLifecycleEvent } from '@/utils/cameraRecovery';
 import { shouldRequestPhotoHdr } from '@/utils/photoHdr';
 import { resolveSceneTest, type SceneTest } from '@/utils/sceneHdrExperiment';
 
@@ -70,6 +72,16 @@ export function CameraScreen({ route, navigation }: CameraScreenProps) {
   const { reference } = route.params;
   const insets = useSafeAreaInsets();
   const isFocused = useIsFocused();
+  const [appActive, setAppActive] = useState(AppState.currentState === 'active');
+  const [recovery] = useState(createCameraRecovery);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') recovery.cancel();
+      setAppActive(state === 'active');
+    });
+    return () => subscription.remove();
+  }, [recovery]);
 
   const [recipe, setRecipe] = useState<RecipeId>('original');
   const [facing, setFacing] = useState<CameraFacing>('back');
@@ -110,11 +122,30 @@ export function CameraScreen({ route, navigation }: CameraScreenProps) {
   const attempt = attemptIndex < attempts.length ? attemptIndex : 0;
   const currentAttempt = attempts[attempt];
   const device = currentAttempt?.device;
-  const cameraActive = isFocused && !nativeCameraBusy;
+  const cameraActive = isFocused && appActive && !nativeCameraBusy;
   const sessionHdr = sceneTest === 'off' && hdrEnabled && !currentAttempt?.conservative;
   const selectedDeviceId = device?.id;
   const conservativeAttempt = currentAttempt?.conservative ?? false;
-  const cameraKey = `${device?.id}-${attempt}-${retryKey}-${sessionHdr}-${cameraActive}`;
+  const cameraKey = `${device?.id}-${attempt}-${retryKey}-${sessionHdr}-${cameraActive}-${liveFilm}`;
+  const diagnosticGeneration = `${diagnosticCameraId(selectedDeviceId)}-${attempt}-${retryKey}-${sessionHdr}-${cameraActive}-${liveFilm}`;
+  const onLifecycle = useCallback(
+    (event: CameraLifecycleEvent, cause?: Error) => {
+      const cancelled = recovery.event(cameraKey, event);
+      if (cancelled) setStartupError(null);
+      if (Platform.OS !== 'android') return;
+      const snapshot = JSON.stringify({
+        event,
+        generation: diagnosticGeneration,
+        cancelled,
+        errorKind: cause?.message.includes('Camera is not active')
+          ? 'camera-not-active'
+          : 'other-or-none',
+      });
+      if (nativeDiagnostics) void nativeDiagnostics.logSessionAsync(snapshot).catch(() => {});
+      else console.warn('RawPoseCameraDiagnostic', snapshot);
+    },
+    [cameraKey, recovery, diagnosticGeneration],
+  );
 
   const opacity = useSharedValue<number>(overlayTokens.defaultOpacity);
   const referenceTransform = useSharedValue<OverlayTransform>({
@@ -131,6 +162,7 @@ export function CameraScreen({ route, navigation }: CameraScreenProps) {
     flash,
     hdrEnabled: sessionHdr,
     isActive: cameraActive,
+    onLifecycle,
   });
 
   useEffect(() => {
@@ -224,6 +256,23 @@ export function CameraScreen({ route, navigation }: CameraScreenProps) {
 
   const zoomOrigin = useSharedValue(1);
   const { canRequestPermission, hasPermission, requestPermission, clearError } = camera;
+  useLayoutEffect(() => {
+    recovery.update({
+      key: cameraKey,
+      eligible: cameraActive && hasPermission && !!device && !liveFilm,
+      configured: camera.isConfigured,
+      started: camera.isStarted,
+    });
+  }, [
+    cameraKey,
+    cameraActive,
+    hasPermission,
+    device,
+    liveFilm,
+    camera.isConfigured,
+    camera.isStarted,
+    recovery,
+  ]);
   const latestCameraError = useRef(camera.error);
   const diagnosticsGate = useRef(createCameraDiagnosticGate()).current;
   useLayoutEffect(() => {
@@ -310,16 +359,19 @@ export function CameraScreen({ route, navigation }: CameraScreenProps) {
   });
 
   useEffect(() => {
-    if (!isFocused || nativeCameraBusy || !hasPermission || !device || camera.isReady || liveFilm)
-      return;
-    const timer = setTimeout(() => {
+    if (!cameraActive || !hasPermission || !device || camera.isReady || liveFilm) return;
+    const armed = recovery.arm(cameraKey, () => {
       latestDiagnostic.current('timeout');
       setStartupError(
         (previous) => previous ?? latestCameraError.current ?? 'Camera did not start.',
       );
-      if (attempt + 1 < attempts.length) setAttempt(attempt + 1);
-    }, 8000);
-    return () => clearTimeout(timer);
+      if (attempt + 1 < attempts.length)
+        setAttempt((current) => (current === attempt ? attempt + 1 : current));
+    });
+    if (armed) onLifecycle('timer-armed');
+    return () => {
+      if (recovery.cancel()) onLifecycle('timer-cancelled');
+    };
   }, [
     attempt,
     attempts.length,
@@ -327,18 +379,21 @@ export function CameraScreen({ route, navigation }: CameraScreenProps) {
     currentAttempt?.conservative,
     device,
     hasPermission,
-    isFocused,
+    cameraActive,
+    cameraKey,
     liveFilm,
-    nativeCameraBusy,
+    recovery,
+    onLifecycle,
     retryKey,
   ]);
 
   const retryCamera = useCallback(() => {
+    recovery.cancel();
     setStartupError(null);
     clearError();
     setAttempt(0);
     setRetryKey((current) => current + 1);
-  }, [clearError]);
+  }, [clearError, recovery]);
 
   useEffect(() => {
     if (isFocused && !hasPermission && canRequestPermission) {
@@ -585,6 +640,8 @@ export function CameraScreen({ route, navigation }: CameraScreenProps) {
                   style={StyleSheet.absoluteFill}
                   device={camera.device}
                   resizeMode="cover"
+                  onPreviewStarted={() => onLifecycle('preview-started')}
+                  onPreviewStopped={() => onLifecycle('preview-stopped')}
                   {...camera.bindings}
                 />
               )
