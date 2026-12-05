@@ -2,7 +2,7 @@
   "expo": {
     "name": "RawPose",
     "slug": "truegrain",
-    "version": "0.3.4",
+    "version": "0.4.0",
     "scheme": "truegrain",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
@@ -20,8 +20,10 @@
     },
     "android": {
       "package": "com.rawpose.app",
-      "versionCode": 7,
-      "permissions": ["android.permission.CAMERA"],
+      "versionCode": 8,
+      "permissions": [
+        "android.permission.CAMERA"
+      ],
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0A0A0B"
@@ -43,7 +45,9 @@
           "photosPermission": "RawPose reads your library to show saved captures.",
           "savePhotosPermission": "RawPose saves your captures to the photo library.",
           "isAccessMediaLocationEnabled": false,
-          "granularPermissions": ["photo"]
+          "granularPermissions": [
+            "photo"
+          ]
         }
       ],
       [

@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, fix/rawpose-android-capabilities, fix/rawpose-android-hdr, experiment/rawpose-scene-hdr]
+    branches: [main, fix/rawpose-android-capabilities, fix/rawpose-android-hdr, experiment/rawpose-scene-hdr, experiment/rawpose-camera2-integration]
   workflow_dispatch:
 
 permissions:
@@ -55,7 +55,7 @@ jobs:
 
       - name: Build standalone ARM64 APK
         working-directory: android
-        run: ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a -PrawposeSceneHdrExperiment=${{ github.ref == 'refs/heads/experiment/rawpose-scene-hdr' }} --no-daemon
+        run: ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a -PrawposeSceneHdrExperiment=${{ github.ref == 'refs/heads/experiment/rawpose-scene-hdr' || github.ref == 'refs/heads/experiment/rawpose-camera2-integration' }} -PrawposeCamera2Experiment=${{ github.ref == 'refs/heads/experiment/rawpose-camera2-integration' }} --no-daemon
 
       - name: Prepare test APK
         run: |

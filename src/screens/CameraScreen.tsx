@@ -48,6 +48,18 @@ const nativeDiagnostics =
         logCapabilitiesAsync(): Promise<void>;
         logSessionAsync(snapshot: string): Promise<void>;
         sceneHdrExperimentAvailableAsync(): Promise<boolean>;
+        camera2ExperimentAvailableAsync(): Promise<boolean>;
+        discoverCamera2CandidatesAsync(): Promise<
+          {
+            id: string;
+            public: boolean;
+            logical: boolean;
+            facing: number | null;
+            focalMm: number | null;
+            sensorWidthMm: number | null;
+            sensorHeightMm: number | null;
+          }[]
+        >;
         setSceneHdrExperimentAsync(active: boolean, scene: boolean, id: string): Promise<boolean>;
         beginSceneCaptureAsync(): Promise<number>;
         finishSceneCaptureAsync(id: number, saved: boolean): Promise<void>;
@@ -75,6 +87,8 @@ export function CameraScreen({ route, navigation }: CameraScreenProps) {
   const [photoBusy, setPhotoBusy] = useState(false);
   const [nativePreview, setNativePreview] = useState(Platform.OS === 'android');
   const [sceneExperimentAvailable, setSceneExperimentAvailable] = useState(false);
+  const [camera2ExperimentAvailable, setCamera2ExperimentAvailable] = useState(false);
+  const [discoveringCamera2, setDiscoveringCamera2] = useState(false);
   const [sceneTest, setSceneTest] = useState<SceneTest>('off');
   const [sceneBusy, setSceneBusy] = useState(false);
   const busy = useRef(false);
@@ -129,12 +143,41 @@ export function CameraScreen({ route, navigation }: CameraScreenProps) {
           if (mounted) setSceneExperimentAvailable(available);
         })
         .catch(() => {});
+      void nativeDiagnostics
+        .camera2ExperimentAvailableAsync()
+        .then((available) => {
+          if (mounted) setCamera2ExperimentAvailable(available);
+        })
+        .catch(() => {});
     }
     return () => {
       mounted = false;
       void nativeDiagnostics?.setSceneHdrExperimentAsync(false, false, '').catch(() => {});
     };
   }, []);
+
+  const discoverCamera2 = async () => {
+    if (!nativeDiagnostics || !hasPermission || !isFocused || discoveringCamera2) return;
+    setDiscoveringCamera2(true);
+    try {
+      const candidates = await nativeDiagnostics.discoverCamera2CandidatesAsync();
+      const lines = candidates.map(
+        (candidate) =>
+          `ID ${candidate.id}: ${candidate.facing === 1 ? 'rear' : candidate.facing === 0 ? 'front' : 'other'}${candidate.logical ? ', logical' : ''}${candidate.public ? ', public' : ', candidate'}${candidate.focalMm ? `, ${candidate.focalMm.toFixed(1)} mm` : ''}`,
+      );
+      Alert.alert(
+        'Camera2 candidates',
+        `Characteristics only; camera access and preview are not verified.\n\n${lines.join('\n') || 'No candidates found.'}`,
+      );
+    } catch {
+      Alert.alert(
+        'Camera discovery unavailable',
+        'Return to the camera screen and check camera permission.',
+      );
+    } finally {
+      setDiscoveringCamera2(false);
+    }
+  };
 
   const changeSceneTest = async (next: SceneTest) => {
     if (
@@ -497,6 +540,19 @@ export function CameraScreen({ route, navigation }: CameraScreenProps) {
           >
             <Text style={{ color: colors.textPrimary }}>
               A/B: {sceneTest === 'scene' ? 'Scene requested' : sceneTest === 'sdr' ? 'SDR' : 'Off'}
+            </Text>
+          </Pressable>
+        ) : null}
+        {camera2ExperimentAvailable ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Discover experimental Camera2 candidates"
+            disabled={!hasPermission || !isFocused || discoveringCamera2 || photoBusy || sceneBusy}
+            onPress={() => void discoverCamera2()}
+            style={{ alignSelf: 'center', padding: 8 }}
+          >
+            <Text style={{ color: colors.textPrimary }}>
+              {discoveringCamera2 ? 'Scanning camera IDs…' : 'Scan camera IDs (experimental)'}
             </Text>
           </Pressable>
         ) : null}

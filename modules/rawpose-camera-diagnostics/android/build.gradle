@@ -11,5 +11,6 @@ android {
   buildFeatures { buildConfig true }
   defaultConfig {
     buildConfigField "boolean", "RAWPOSE_SCENE_HDR_EXPERIMENT", (project.findProperty("rawposeSceneHdrExperiment") == "true").toString()
+    buildConfigField "boolean", "RAWPOSE_CAMERA2_EXPERIMENT", (project.findProperty("rawposeCamera2Experiment") == "true").toString()
   }
 }

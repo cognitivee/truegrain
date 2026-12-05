@@ -1,6 +1,8 @@
 package expo.modules.rawposecameradiagnostics
 
 import android.content.Context
+import android.Manifest
+import android.content.pm.PackageManager
 import android.graphics.ImageFormat
 import android.hardware.camera2.CameraCharacteristics as C
 import android.hardware.camera2.CameraManager
@@ -28,6 +30,43 @@ class RawPoseCameraDiagnosticsModule : Module() {
     }
     AsyncFunction("sceneHdrExperimentAvailableAsync") {
       BuildConfig.RAWPOSE_SCENE_HDR_EXPERIMENT
+    }
+    AsyncFunction("camera2ExperimentAvailableAsync") {
+      BuildConfig.RAWPOSE_CAMERA2_EXPERIMENT
+    }
+    // Characteristics only: enumeration does not prove that an ID can open.
+    // Called only on an explicit user action, never on startup.
+    AsyncFunction("discoverCamera2CandidatesAsync") {
+      check(BuildConfig.RAWPOSE_CAMERA2_EXPERIMENT)
+      val context = appContext.reactContext ?: throw IllegalStateException("No context")
+      check(context.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
+      val activity = appContext.currentActivity ?: throw IllegalStateException("No foreground activity")
+      check(activity.hasWindowFocus()) { "Camera discovery requires the foreground" }
+      val manager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
+      val candidates = linkedSetOf<String>()
+      val publicIds = manager.cameraIdList.toSet()
+      candidates.addAll(publicIds)
+      if (Build.VERSION.SDK_INT >= 28) {
+        for (id in publicIds) {
+          try { candidates.addAll(manager.getCameraCharacteristics(id).physicalCameraIds) }
+          catch (_: Exception) { /* a candidate may disappear */ }
+        }
+      }
+      candidates.addAll((0..15).map(Int::toString))
+      candidates.mapNotNull { id ->
+        try {
+          val c = manager.getCameraCharacteristics(id)
+          val focal = c.get(C.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)?.firstOrNull()
+          val sensor = c.get(C.SENSOR_INFO_PHYSICAL_SIZE)
+          val facing = c.get(C.LENS_FACING)
+          val logical = Build.VERSION.SDK_INT >= 28 &&
+            (c.get(C.REQUEST_AVAILABLE_CAPABILITIES)?.contains(C.REQUEST_AVAILABLE_CAPABILITIES_LOGICAL_MULTI_CAMERA) == true)
+          Log.i("RawPoseCamera2", "characteristics id=$id public=${id in publicIds} facing=$facing logical=$logical")
+          mapOf("id" to id, "public" to (id in publicIds), "facing" to facing,
+            "logical" to logical, "focalMm" to focal, "sensorWidthMm" to sensor?.width,
+            "sensorHeightMm" to sensor?.height)
+        } catch (_: Exception) { null }
+      }
     }
     AsyncFunction("beginSceneCaptureAsync") {
       check(BuildConfig.RAWPOSE_SCENE_HDR_EXPERIMENT)
