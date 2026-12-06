@@ -17,7 +17,10 @@ import type { FlashMode } from '@/types/camera';
 
 interface CameraControlsProps {
   opacity: SharedValue<number>;
+  hasReference: boolean;
   flash: FlashMode;
+  flashAvailable: boolean;
+  flipAvailable: boolean;
   locked: boolean;
   mirrored: boolean;
   isCapturing: boolean;
@@ -32,7 +35,10 @@ interface CameraControlsProps {
 
 export function CameraControls({
   opacity,
+  hasReference,
   flash,
+  flashAvailable,
+  flipAvailable,
   locked,
   mirrored,
   isCapturing,
@@ -48,41 +54,45 @@ export function CameraControls({
 
   return (
     <View style={styles.deck}>
-      <View style={styles.referenceTools}>
-        <OpacitySlider opacity={opacity} min={overlay.minOpacity} max={overlay.maxOpacity} />
-        <View style={styles.referenceActions}>
-          <IconButton
-            Icon={ArrowsLeftRight}
-            label={mirrored ? 'Turn off reference mirroring' : 'Mirror reference'}
-            caption={mirrored ? 'Mirrored' : 'Mirror'}
-            onPress={onToggleMirror}
-            active={mirrored}
-          />
-          <IconButton
-            Icon={locked ? Lock : LockOpen}
-            label={locked ? 'Unlock reference' : 'Lock reference to enable camera zoom'}
-            caption={locked ? 'Locked' : 'Lock'}
-            onPress={onToggleLock}
-            active={locked}
-          />
-          <IconButton
-            Icon={ArrowCounterClockwise}
-            label="Reset reference position, size and rotation"
-            caption="Reset"
-            onPress={onResetOverlay}
-          />
+      {hasReference ? (
+        <View style={styles.referenceTools}>
+          <OpacitySlider opacity={opacity} min={overlay.minOpacity} max={overlay.maxOpacity} />
+          <View style={styles.referenceActions}>
+            <IconButton
+              Icon={ArrowsLeftRight}
+              label={mirrored ? 'Turn off reference mirroring' : 'Mirror reference'}
+              caption={mirrored ? 'Mirrored' : 'Mirror'}
+              onPress={onToggleMirror}
+              active={mirrored}
+            />
+            <IconButton
+              Icon={locked ? Lock : LockOpen}
+              label={locked ? 'Unlock reference' : 'Lock reference to enable camera zoom'}
+              caption={locked ? 'Locked' : 'Lock'}
+              onPress={onToggleLock}
+              active={locked}
+            />
+            <IconButton
+              Icon={ArrowCounterClockwise}
+              label="Reset reference position, size and rotation"
+              caption="Reset"
+              onPress={onResetOverlay}
+            />
+          </View>
         </View>
-      </View>
+      ) : null}
 
       <View style={styles.shutterRow}>
         <View style={styles.side}>
-          <IconButton
-            Icon={flash === 'off' ? LightningSlash : Lightning}
-            label={`Flash ${flash}`}
-            caption={`Flash ${flash}`}
-            onPress={onCycleFlash}
-            active={flash !== 'off'}
-          />
+          {flashAvailable ? (
+            <IconButton
+              Icon={flash === 'off' ? LightningSlash : Lightning}
+              label={`Flash ${flash}`}
+              caption={`Flash ${flash}`}
+              onPress={onCycleFlash}
+              active={flash !== 'off'}
+            />
+          ) : null}
         </View>
         <Pressable
           onPress={onShutter}
@@ -93,13 +103,27 @@ export function CameraControls({
           style={[styles.ring, !isReady && !isCapturing && styles.idle]}
         >
           {({ pressed }) => (
-            <View style={[styles.core, pressed && styles.corePressed, pressed && !reduceMotion && styles.coreInset]}>
+            <View
+              style={[
+                styles.core,
+                pressed && styles.corePressed,
+                pressed && !reduceMotion && styles.coreInset,
+              ]}
+            >
               {isCapturing ? <ActivityIndicator color={colors.ink} /> : null}
             </View>
           )}
         </Pressable>
         <View style={styles.side}>
-          <IconButton Icon={ArrowsClockwise} label="Switch camera" caption="Flip camera" onPress={onFlipCamera} />
+          {flipAvailable ? (
+            <IconButton
+              Icon={ArrowsClockwise}
+              label="Switch camera"
+              caption="Flip camera"
+              onPress={onFlipCamera}
+              disabled={isCapturing}
+            />
+          ) : null}
         </View>
       </View>
     </View>

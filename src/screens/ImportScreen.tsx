@@ -1,15 +1,41 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import * as ImagePicker from 'expo-image-picker';
-import { ArrowUpRight, Check, ImageSquare } from 'phosphor-react-native';
-import { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, Image, Platform, PlatformColor, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ArrowUpRight, Camera, Check, ImageSquare } from 'phosphor-react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { requireOptionalNativeModule } from 'expo-modules-core';
+import {
+  ActivityIndicator,
+  Alert,
+  Image,
+  Platform,
+  PlatformColor,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { SAMPLE_POSES, type SampleId, type SamplePose } from '@/assets/samples';
+import {
+  SAMPLE_HEIGHT,
+  SAMPLE_POSES,
+  SAMPLE_WIDTH,
+  type SampleId,
+  type SamplePose,
+} from '@/assets/samples';
 import { colors, spacing, typography } from '@/theme';
 import type { ReferenceImage } from '@/types/media';
 import type { RootStackParamList } from '@/types/navigation';
+
+const backendModule =
+  Platform.OS === 'android'
+    ? requireOptionalNativeModule<{
+        camera2ExperimentAvailableAsync(): Promise<boolean>;
+        cameraBackendAsync(requested: string): Promise<string>;
+      }>('RawPoseCameraDiagnostics')
+    : null;
 
 type ImportScreenProps = NativeStackScreenProps<RootStackParamList, 'Import'>;
 
@@ -25,12 +51,55 @@ const libraryInk = hasDynamicColor
 export function ImportScreen({ navigation }: ImportScreenProps) {
   const [selectedPose, setSelectedPose] = useState<SampleId | null>(null);
   const [isPicking, setIsPicking] = useState(false);
+  const [available, setAvailable] = useState(false);
+  const [mode, setMode] = useState<'vision' | 'camera2'>('vision');
+  const [claimed, setClaimed] = useState(false);
+  const [claiming, setClaiming] = useState(false);
+  useEffect(() => {
+    if (!backendModule) return;
+    void Promise.all([
+      backendModule.camera2ExperimentAvailableAsync(),
+      backendModule.cameraBackendAsync(''),
+    ])
+      .then(([enabled, current]) => {
+        setAvailable(enabled);
+        if (current === 'vision' || current === 'camera2') {
+          setMode(current);
+          setClaimed(true);
+        }
+      })
+      .catch(() => {});
+  }, []);
+  const enter = useCallback(
+    async (reference?: ReferenceImage) => {
+      if (claiming) return;
+      setClaiming(true);
+      try {
+        const actual = backendModule ? await backendModule.cameraBackendAsync(mode) : 'vision';
+        if (actual !== mode)
+          throw new Error(
+            'The camera backend is already selected for this process. Restart the app to change it.',
+          );
+        setClaimed(true);
+        if (actual === 'camera2') navigation.navigate('Camera2', { reference });
+        else navigation.navigate('Camera', { reference });
+      } catch (cause) {
+        Alert.alert(
+          'Camera unavailable',
+          cause instanceof Error ? cause.message : 'Could not select camera backend.',
+        );
+      } finally {
+        setClaiming(false);
+      }
+    },
+    [claiming, mode, navigation],
+  );
 
   const goToCamera = useCallback(
     (reference: ReferenceImage) => {
-      navigation.navigate('Camera', { reference });
+      void enter(reference);
     },
-    [navigation],
+    [enter],
   );
 
   const pickFromLibrary = useCallback(async () => {
@@ -80,8 +149,8 @@ export function ImportScreen({ navigation }: ImportScreenProps) {
       setSelectedPose(sample.id);
       goToCamera({
         uri: resolved.uri,
-        width: resolved.width ?? 1080,
-        height: resolved.height ?? 1350,
+        width: resolved.width || SAMPLE_WIDTH,
+        height: resolved.height || SAMPLE_HEIGHT,
         source: 'sample',
         label: sample.label,
       });
@@ -93,24 +162,53 @@ export function ImportScreen({ navigation }: ImportScreenProps) {
     <SafeAreaView style={styles.screen}>
       <StatusBar style="light" hidden={false} />
       <ScrollView contentContainerStyle={styles.content}>
-        <Text accessibilityRole="header" style={styles.wordmark}>PoseGhost</Text>
+        <Text accessibilityRole="header" style={styles.wordmark}>
+          RawPose
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          disabled={isPicking}
+          onPress={() => void enter()}
+          style={({ pressed }) => [styles.directCamera, pressed && styles.pressed]}
+        >
+          <Camera size={26} weight="regular" color={colors.ink} />
+          <Text style={styles.directLabel}>Open camera</Text>
+          <ArrowUpRight size={20} color={colors.ink} />
+        </Pressable>
+
+        {available ? (
+          <Pressable
+            accessibilityRole="button"
+            disabled={claimed || claiming}
+            onPress={() => setMode(mode === 'vision' ? 'camera2' : 'vision')}
+            style={styles.import}
+          >
+            <Text style={styles.importLabel}>
+              Camera mode: {mode === 'camera2' ? 'Camera2 experimental' : 'Normal'}
+              {claimed ? ' (restart app to change)' : ' · tap to change'}
+            </Text>
+          </Pressable>
+        ) : null}
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ busy: isPicking, disabled: isPicking }}
-          accessibilityLabel="Import a photo"
-          android_ripple={{ color: colors.libraryRipple }}
           onPress={pickFromLibrary}
           disabled={isPicking}
-          style={({ pressed }) => [styles.import, pressed && styles.importPressed]}
+          style={({ pressed }) => [styles.import, pressed && styles.pressed]}
         >
-          {isPicking
-            ? <ActivityIndicator size="small" color={libraryInk} />
-            : <ImageSquare size={22} color={colors.ink} />}
-          <Text style={styles.importLabel}>{isPicking ? 'Opening library…' : 'Import a photo'}</Text>
-          <ArrowUpRight size={19} color={colors.ink} />
+          {isPicking ? (
+            <ActivityIndicator size="small" color={colors.textSecondary} />
+          ) : (
+            <ImageSquare size={20} color={colors.textSecondary} />
+          )}
+          <Text style={styles.importLabel}>
+            {isPicking ? 'Opening library…' : 'Import reference'}
+          </Text>
         </Pressable>
 
-        <Text accessibilityRole="header" style={styles.section}>Pose studies</Text>
+        <Text accessibilityRole="header" style={styles.section}>
+          Pose studies
+        </Text>
         <View style={styles.sheet}>
           {SAMPLE_POSES.map((sample) => {
             const selected = selectedPose === sample.id;
@@ -130,7 +228,12 @@ export function ImportScreen({ navigation }: ImportScreenProps) {
                 ]}
               >
                 <View style={[styles.mount, { aspectRatio: sample.aspectRatio }]}>
-                  <Image source={sample.source} style={styles.photo} resizeMode="contain" accessible={false} />
+                  <Image
+                    source={sample.source}
+                    style={styles.photo}
+                    resizeMode="contain"
+                    accessible={false}
+                  />
                 </View>
                 <View style={styles.sampleFooter}>
                   <Text style={styles.caption}>{sample.label}</Text>
@@ -156,46 +259,65 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.lg,
   },
   wordmark: { ...typography.libraryTitle, color: colors.textPrimary, marginBottom: spacing.lg },
-  import: {
-    minHeight: 60,
+  directCamera: {
+    minHeight: 66,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     backgroundColor: libraryAccent,
-    borderRadius: 30,
-    overflow: 'hidden',
+    borderRadius: 12,
   },
-  importLabel: { ...typography.label, flex: 1, color: libraryInk },
-  importPressed: { borderRadius: 20, opacity: 0.85 },
+  directLabel: { ...typography.sectionTitle, flex: 1, color: libraryInk },
+  pressed: { opacity: 0.8 },
+  import: {
+    minHeight: 52,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+    marginTop: spacing.xs,
+  },
+  importLabel: { ...typography.label, flex: 1, color: colors.textPrimary },
   section: {
     ...typography.sectionTitle,
     color: colors.textPrimary,
-    marginTop: spacing.lg,
+    marginTop: spacing.xl,
     marginBottom: spacing.sm,
   },
-  sheet: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: spacing.xs },
+  sheet: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    rowGap: spacing.xs,
+  },
   sample: {
     width: '49%',
-    borderRadius: 20,
+    minHeight: 76,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    padding: spacing.xxs,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: colors.surface,
     backgroundColor: colors.surface,
     overflow: 'hidden',
   },
   sampleSelected: { borderColor: libraryAccent },
-  samplePressed: { borderRadius: 12, backgroundColor: colors.surfaceElevated },
-  mount: { backgroundColor: colors.surfaceElevated, overflow: 'hidden' },
-  photo: { width: '100%', height: '100%' },
-  sampleFooter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.xxs,
-    minHeight: 40,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
+  samplePressed: { backgroundColor: colors.surfaceElevated },
+  mount: {
+    width: 48,
+    backgroundColor: colors.surfaceElevated,
+    borderRadius: 5,
+    overflow: 'hidden',
   },
-  caption: { ...typography.caption, color: colors.textPrimary, flexShrink: 1 },
+  photo: { width: '100%', height: '100%' },
+  sampleFooter: { flex: 1, gap: spacing.xxs, paddingRight: spacing.xxs },
+  caption: { ...typography.caption, color: colors.textPrimary },
 });

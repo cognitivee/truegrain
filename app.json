@@ -1,26 +1,26 @@
 {
   "expo": {
-    "name": "PoseGhost",
-    "slug": "pose-ghost",
-    "version": "0.2.0",
-    "scheme": "poseghost",
+    "name": "RawPose",
+    "slug": "truegrain",
+    "version": "0.4.3",
+    "scheme": "truegrain",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "backgroundColor": "#0A0A0B",
     "icon": "./assets/icon.png",
     "ios": {
-      "bundleIdentifier": "com.poseghost.app",
+      "bundleIdentifier": "com.rawpose.app",
       "supportsTablet": false,
       "deploymentTarget": "15.1",
       "infoPlist": {
-        "NSCameraUsageDescription": "PoseGhost uses the camera to capture photos framed against your pose reference.",
-        "NSPhotoLibraryUsageDescription": "PoseGhost reads the photo you pick as a pose reference.",
-        "NSPhotoLibraryAddUsageDescription": "PoseGhost saves your captures to the photo library."
+        "NSCameraUsageDescription": "RawPose uses the camera to take photos.",
+        "NSPhotoLibraryUsageDescription": "RawPose reads the photo you pick as a pose reference.",
+        "NSPhotoLibraryAddUsageDescription": "RawPose saves your captures to the photo library."
       }
     },
     "android": {
-      "package": "com.poseghost.app",
-      "versionCode": 2,
+      "package": "com.rawpose.app",
+      "versionCode": 11,
       "permissions": [
         "android.permission.CAMERA"
       ],
@@ -34,16 +34,16 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "PoseGhost reads the photo you pick as a pose reference.",
-          "cameraPermission": "PoseGhost uses the camera to capture photos framed against your pose reference.",
+          "photosPermission": "RawPose reads the photo you pick as a pose reference.",
+          "cameraPermission": "RawPose uses the camera to take photos.",
           "microphonePermission": false
         }
       ],
       [
         "expo-media-library",
         {
-          "photosPermission": "PoseGhost reads your library to show saved captures.",
-          "savePhotosPermission": "PoseGhost saves your captures to the photo library.",
+          "photosPermission": "RawPose reads your library to show saved captures.",
+          "savePhotosPermission": "RawPose saves your captures to the photo library.",
           "isAccessMediaLocationEnabled": false,
           "granularPermissions": [
             "photo"

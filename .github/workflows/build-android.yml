@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main]
+    branches: [main, fix/rawpose-android-capabilities, fix/rawpose-android-hdr, experiment/rawpose-scene-hdr, experiment/rawpose-camera2-integration]
   workflow_dispatch:
 
 permissions:
@@ -42,10 +42,13 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Validate application before publishing
-        if: >-
-          ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'release: v') }}
+      - name: Validate application
         run: |
+          mkdir -p .geometry-test
+          javac -d .geometry-test modules/rawpose-camera-diagnostics/android/src/main/java/expo/modules/rawposecameradiagnostics/PreviewGeometry.java scripts/PreviewGeometryTest.java
+          java -cp .geometry-test PreviewGeometryTest
+          rm -r .geometry-test
+          node --test scripts/*.test.mjs
           npm run typecheck
           npm run lint
 
@@ -56,25 +59,40 @@ jobs:
 
       - name: Build standalone ARM64 APK
         working-directory: android
-        run: ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon
+        run: ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a -PrawposeSceneHdrExperiment=${{ github.ref == 'refs/heads/experiment/rawpose-scene-hdr' || github.ref == 'refs/heads/experiment/rawpose-camera2-integration' }} -PrawposeCamera2Experiment=${{ github.ref == 'refs/heads/experiment/rawpose-camera2-integration' }} --no-daemon
+
+      - name: Select artifact name
+        id: artifact
+        env:
+          EXPERIMENTAL: ${{ github.ref == 'refs/heads/experiment/rawpose-camera2-integration' }}
+        run: |
+          if [ "$EXPERIMENTAL" = true ]; then
+            echo "name=rawpose-camera2-experiment-arm64-v8a" >> "$GITHUB_OUTPUT"
+          else
+            echo "name=rawpose-test-arm64-v8a" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Prepare test APK
         run: |
           mkdir -p test-apk
-          cp android/app/build/outputs/apk/release/app-release.apk test-apk/poseghost-test-arm64-v8a.apk
+          cp android/app/build/outputs/apk/release/app-release.apk test-apk/rawpose-test-arm64-v8a.apk
           aapt=$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)
           test -x "$aapt"
-          badging=$("$aapt" dump badging test-apk/poseghost-test-arm64-v8a.apk)
+          badging=$("$aapt" dump badging test-apk/rawpose-test-arm64-v8a.apk)
           version=$(node -p "require('./app.json').expo.version")
+          package=$(node -p "require('./app.json').expo.android.package")
+          grep -F "package: name='$package' " <<< "$badging"
           grep -F "versionName='$version'" <<< "$badging"
+          label=$(node -p "require('./app.json').expo.name")
+          grep -Fx "application-label:'$label'" <<< "$badging"
           grep -F "native-code: 'arm64-v8a'" <<< "$badging"
           cd test-apk
-          sha256sum poseghost-test-arm64-v8a.apk > SHA256SUMS
+          sha256sum rawpose-test-arm64-v8a.apk > SHA256SUMS
 
       - name: Upload test APK
         uses: actions/upload-artifact@v4
         with:
-          name: poseghost-test-arm64-v8a
+          name: ${{ steps.artifact.outputs.name }}
           path: test-apk/
           if-no-files-found: error
           retention-days: 7
@@ -94,7 +112,7 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          name: poseghost-test-arm64-v8a
+          name: rawpose-test-arm64-v8a
           path: release-apk
 
       - name: Verify and publish
@@ -111,7 +129,7 @@ jobs:
           [[ "$(jq -er '.version' package-lock.json)" == "$version" ]]
           cd release-apk
           sha256sum -c SHA256SUMS
-          apk="poseghost-$version-arm64-v8a.apk"
-          mv poseghost-test-arm64-v8a.apk "$apk"
+          apk="rawpose-$version-arm64-v8a.apk"
+          mv rawpose-test-arm64-v8a.apk "$apk"
           sha256sum "$apk" > SHA256SUMS
-          gh release create "$tag" "$apk" SHA256SUMS --target "$GITHUB_SHA" --title "PoseGhost $tag" --generate-notes
+          gh release create "$tag" "$apk" SHA256SUMS --target "$GITHUB_SHA" --title "RawPose $tag" --generate-notes

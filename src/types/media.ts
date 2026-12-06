@@ -1,8 +1,8 @@
 import type { OverlayTransform } from './camera';
 
 /**
- * A bitmap the app can display or upload, expressed in device-independent
- * pixels. `uri` is always a file:// URL or a bundled asset URI.
+ * A bitmap the app can display, with dimensions in image pixels.
+ * `uri` is a file:// URL or a bundled asset URI.
  */
 export interface ImageAsset {
   readonly uri: string;
@@ -23,12 +23,12 @@ export interface ReferenceImage extends ImageAsset {
 
 /**
  * A capture produced by VisionCamera or by the native camera fallback.
- * `mirrored` is recorded at capture time because the file on disk is not
- * mirrored by VisionCamera, while the preview may have been.
+ * `mirrored` records the file metadata when the camera reports it.
  */
 export interface Capture extends ImageAsset {
   readonly capturedAt: number;
-  readonly mirrored: boolean;
+  readonly mirrored: boolean | null;
+  readonly mimeType?: string;
 }
 
 /** A capture together with the reference placement used to compose the shot. */

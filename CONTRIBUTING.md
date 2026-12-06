@@ -1,6 +1,6 @@
-# Contributing to PoseGhost
+# Contributing to RawPose
 
-Thanks for taking a look. This project is small on purpose: a camera screen, an overlay and a comparison view. The goal is to keep it readable.
+Thanks for taking a look. This project is small on purpose: a camera, optional reference overlay, photo review and an SDR recipe prototype. The goal is to keep it readable.
 
 ## Setup
 
@@ -25,9 +25,10 @@ sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.1.12297006"
 npm run typecheck
 npm run lint
 npx expo-doctor
+node --test scripts/film.test.mjs scripts/film-skia.test.mjs
 ```
 
-All three must be clean. If you touched native config, also run `npx expo prebuild --clean` and build the app again.
+Record every check result, including any Expo Doctor mismatch. If you touched native config, also run `npx expo prebuild --clean` and build the app again.
 
 ## Code conventions
 
@@ -59,17 +60,23 @@ All three must be clean. If you touched native config, also run `npx expo prebui
 - Screens own data fetching and navigation; components receive props and callbacks.
 - Accessibility labels are required on icon-only controls.
 
+## Film recipes
+
+Run `node scripts/generate-film.mjs` to regenerate the three original 17³ LUTs and `node --test scripts/film.test.mjs scripts/film-skia.test.mjs` to check their reproducibility and interpolation. The LUTs use transfer-encoded SDR sRGB in red-fastest .cube order. The reference pixel function applies grain and vignette in linear light.
+
+Original uses the captured file with its EXIF geometry intact. SDR recipes use one SkSL effect for Skia preview and a separate full-resolution render of the encoded camera JPEG. Export reads sRGB pixel values from the tagged working surface, writes a temporary JPEG through Nitro Image, and checks the dimensions before handing it to review. The original and the reference overlay stay separate. Use Original for hardware HDR or the system camera.
+
+The CanvasKit tests exercise the shader, CPU color agreement and EXIF fixtures on the development host. Use a GitHub Actions test APK on a physical phone to verify the native JPEG encoder, front and rear geometry, preview frame rate, color parity and fallback paths. The preview integration performs a per-frame CPU copy between runtimes.
+
 ## Adding a sample pose
 
-1. Add an entry to `POSES` in `scripts/generate-assets.py`. Each layer uses a tone and a closed contour on a 216×270 drawing grid.
-2. Run `npm run assets -- --samples-only` to write the transparent 1080×1350 PNGs.
-3. Register the file in `src/assets/samples.ts` with its `SampleId`, label and aspect ratio.
+Keep the existing sample IDs and filenames when replacing artwork. Fit the artwork proportionally in a transparent 3:4 canvas up to 1080 × 1440. Inspect PNG alpha and edges against light and dark backgrounds. The asset generator updates icons and grain while the bundled pose PNGs are maintained separately.
 
-Samples must be original illustrations drawn by the script — no third-party photos, so the MIT license stays valid.
+The bundled editorial illustrations are provisional, AI-generated design assets. Photo capture, film recipes and JPEG export run independently of generative AI.
 
 ## Releasing the APK
 
-Public APKs are distributed through GitHub Releases. The existing v0.1.0 binary is retained in `releases/` for compatibility with old links.
+Public APKs are distributed through GitHub Releases. The existing PoseGhost v0.1.0 binary is retained in `releases/` for compatibility with old links.
 
 Bump `expo.version` and `expo.android.versionCode` in `app.json`, plus the version fields in `package.json` and `package-lock.json`. Commit to main with the exact subject `release: vX.Y.Z`. The Android workflow checks TypeScript and ESLint, builds the standalone ARM64 APK, checks its metadata and checksum, and publishes the versioned APK and SHA256SUMS after a successful build. Existing releases are never overwritten. Ordinary pushes produce test artifacts only.
 

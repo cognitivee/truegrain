@@ -1,10 +1,7 @@
 import type { ImageSourcePropType } from 'react-native';
 
 export type SampleId =
-  | 'standing-contrapposto'
-  | 'walking-stride'
-  | 'arms-raised'
-  | 'half-body-portrait';
+  'standing-contrapposto' | 'walking-stride' | 'arms-raised' | 'half-body-portrait';
 
 export interface SamplePose {
   readonly id: SampleId;
@@ -13,14 +10,11 @@ export interface SamplePose {
   readonly source: ImageSourcePropType;
 }
 
-const SAMPLE_WIDTH = 1080;
-const SAMPLE_HEIGHT = 1350;
+export const SAMPLE_WIDTH = 1080;
+export const SAMPLE_HEIGHT = 1440;
 const SAMPLE_ASPECT_RATIO = SAMPLE_WIDTH / SAMPLE_HEIGHT;
 
-/**
- * Bundled poses so a fresh clone can exercise the overlay without hunting for
- * Pinterest references. Regenerate them with `npm run assets`.
- */
+// Bundled reference studies. Maintain the PNGs separately from generated icons.
 export const SAMPLE_POSES: readonly SamplePose[] = [
   {
     id: 'standing-contrapposto',

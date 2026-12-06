@@ -1,11 +1,12 @@
-# PoseGhost
+# RawPose
 
 [English](README.md) · [Español](README.es.md) · [中文](README.zh.md) · [Português](README.pt.md)
 
 一款离线相机应用，可将半透明参考图叠加在实时取景画面上，方便在拍摄前对齐姿势与构图。所有处理均在本地完成，无需账号、不联网、不上传任何照片。
 
-[**下载 APK（最新版，arm64）**](https://github.com/cognitivee/poseghost/releases/latest) · [所有版本](https://github.com/cognitivee/poseghost/releases)
+RawPose 指的是不加修饰的观感，并非 RAW 文件格式。Original 保留相机输出，应用不会对皮肤进行磨皮，但设备仍可能处理图像。
 
+[Android 历史版本](https://github.com/cognitivee/truegrain/releases)
 
 ## 界面截图
 
@@ -21,18 +22,19 @@
 
 ## 安装与使用
 
-### 安装到 Android
-1. 在手机上下载 [APK](https://github.com/cognitivee/poseghost/releases/latest)。
-2. 出现风险提示时，允许浏览器或文件管理器安装未知来源应用。
-3. 打开 **PoseGhost**，授予相机和存储权限。
+使用 **Open camera** 直接拍摄，也可以从图库选择参考图。取景界面保持中性色调，两种拍摄方式均可在预览页保存或分享照片。
+
+### 胶片引擎预览
+
+默认使用 Original，直接保留相机文件。Chrome、Portrait 400 和 Gold 在 Skia 取景器和全分辨率 JPEG 导出中使用相同的 SDR 着色器。胶片配方会关闭硬件 HDR。切换至原生取景器后仍可使用配方导出。系统相机和导出失败时均保留原片。GPU 性能和设备上的色彩一致性尚待验证。应用标识符为 `com.rawpose.app`。
 
 **系统要求：** Android 7.0+，`arm64` 处理器；APK 大小因版本而异（安装需要额外空间）。.
 
 ### 使用流程
-1. **选择参考图：** 从相册选取照片，或使用应用内置的四幅原创姿势插画。
+1. **选择参考图：** 从相册选取照片，或使用应用内置的四幅临时姿势插画。
 2. **调整叠加层：** 单指拖动位置，双指捏合缩放，双指旋转角度。若参考图为对镜自拍，可点击**镜像**按钮；若画面偏移过多，可点击**重置**。
 3. **调节透明度：** 拖动滑块（5%–95%）以便看清取景画面中的自己；构图确认后**锁定**叠加层，避免误触并将双指缩放交给相机变焦。
-4. **拍摄与对比：** 按传感器支持的最大分辨率拍照（支持闪光灯、三分构图线、前后摄切换，以及设备支持时的硬件 HDR）。拍摄后可通过前后对比滑块检查效果，再保存至相册或分享。 对比界面保留拍摄时参考图的位置、缩放、旋转与镜像状态。
+4. **拍摄与对比：** 以相机协商的分辨率拍摄（支持闪光灯、三分构图线、前后摄切换，以及设备支持时的硬件 HDR）。使用参考图时，可通过对比滑块检查效果，再保存至相册或分享。对比界面保留拍摄时参考图的位置、缩放、旋转与镜像状态。
 
 > **提示：** 若部分机型的相机管线与自定义取景器不兼容，可点击顶部栏的**系统相机**按钮调用手机自带相机完成拍摄。
 
@@ -42,8 +44,8 @@
 
 ### 技术栈
 - **框架：** Expo SDK 58、React Native 0.88（仅启用 New Architecture）
-- **相机：** `react-native-vision-camera` 5.2.5 + `react-native-vision-camera-worklets`
-- **动画与手势：** `react-native-reanimated` 4.7、`react-native-gesture-handler` 3.3、`react-native-worklets` 0.13（UI 线程 60 fps 变换）
+- **相机：** `react-native-vision-camera` 5.2.5 + `react-native-vision-camera-worklets` · Skia 2.14.0 + `react-native-vision-camera-skia` 5.2.5
+- **动画与手势：** `react-native-reanimated` 4.7、`react-native-gesture-handler` 3.3、`react-native-worklets` 0.13
 - **导航与媒体：** React Navigation 7 (native stack)、`expo-image-picker`、`expo-media-library`、`expo-sharing`
 - **界面：** 自定义深色主题（`StyleSheet` + `src/theme` 令牌）、`phosphor-react-native`、Geist 字体
 
@@ -52,7 +54,7 @@
 ```text
 App.tsx                        根级 Provider 与 Native Stack (Import -> Camera -> Compare)
 src/
-├── assets/samples.ts          内置参考姿势插画（1080×1350 PNG）
+├── assets/samples.ts          内置参考姿势插画（1080×1440 PNG）
 ├── components/
 │   ├── BeforeAfterSlider.tsx  基于 Reanimated 的前后对比滑块
 │   ├── CameraControls.tsx     快门、透明度、闪光灯、镜像、锁定、重置、前后摄切换
@@ -95,7 +97,7 @@ npm start                # 启动 Metro 服务
 | `npm run prebuild` | 根据 `app.json` 重新生成原生目录 |
 | `npm run typecheck` | 运行 TypeScript 类型检查（`tsc --noEmit`） |
 | `npm run lint` | 运行 ESLint |
-| `npm run assets` | 重新生成图标、噪点纹理与姿势插画（需 Python 3 + Pillow） |
+| `npm run assets` | 重新生成图标和噪点纹理（需 Python 3 + Pillow） |
 
 ### 构建 Release APK
 `npx expo prebuild` 默认使用 debug keystore 对 `release` 变体签名，生成后可直接安装到真机：
@@ -109,7 +111,7 @@ JAVA_HOME=/usr/lib/jvm/java-21-openjdk ./gradlew :app:assembleRelease -PreactNat
 输出路径：`android/app/build/outputs/apk/release/app-release.apk`。
 
 ### 云端构建
-GitHub Actions 执行 TypeScript、ESLint 和 Expo Doctor 检查。[Android 测试 APK 工作流](https://github.com/cognitivee/poseghost/actions/workflows/build-android.yml) 生成独立的 ARM64 APK；可从成功运行的 Artifacts 区域下载 ZIP（保留七天）。测试构建使用 debug 签名，并非正式发布版本。
+GitHub Actions 执行 TypeScript、ESLint 和 Expo Doctor 检查。[Android 测试 APK 工作流](https://github.com/cognitivee/truegrain/actions/workflows/build-android.yml) 生成独立的 ARM64 APK；可从成功运行的 Artifacts 区域下载 ZIP（保留七天）。测试构建使用 debug 签名，并非正式发布版本。
 
 ---
 
@@ -129,9 +131,8 @@ GitHub Actions 执行 TypeScript、ESLint 和 Expo Doctor 检查。[Android 测�
 ### 权限与已知限制
 - **权限说明：** 仅申请 `CAMERA` 与 `READ_MEDIA_IMAGES`（Android）/ `NSCameraUsageDescription` 与 `NSPhotoLibrary*UsageDescription`（iOS）。由于不支持录像，未申请麦克风权限。
 - **已知限制：** 仅支持拍照（无视频、RAW 或连拍）；HDR 依赖硬件声明 `supportsPhotoHDR`；APK 仅构建 `arm64-v8a` 架构；iOS 已完成配置但尚未在真机测试。
-- **测试环境：** 已在 Motorola Edge 60（Android）上验证 4096×3072 分辨率拍照，并通过 `npm run typecheck`、`npm run lint`、`npx expo-doctor` 与 `npx expo export --platform android`。
 
 ## 参与贡献与许可
 
 欢迎提交 Pull Request，提交前请先阅读 [CONTRIBUTING.md](./CONTRIBUTING.md)。  
-基于 **MIT** 协议开源。图标与示例姿势插画均由 `scripts/generate-assets.py` 生成，不包含第三方素材。
+基于 **MIT** 协议开源。资源脚本生成图标和噪点纹理。姿势参考图单独维护。
