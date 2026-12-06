@@ -3,6 +3,7 @@ import type { ComparisonCapture, ReferenceImage } from './media';
 export type RootStackParamList = {
   Import: undefined;
   Camera: { reference?: ReferenceImage };
+  Camera2: { reference?: ReferenceImage };
   Compare: { reference?: ReferenceImage; capture: ComparisonCapture };
 };
 

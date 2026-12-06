@@ -201,13 +201,14 @@ class Camera2JpegController(context: Context, private val callbackHandler: Handl
         try { current.file.outputStream().use { it.write(data) } }
         catch (e: Exception) { current.file.delete(); throw e }
       } catch (e: Exception) { problem = e.message ?: e.toString() }
-      worker.post {
+      val posted = worker.post {
         if (shot === current && current.generation == generation) {
           shot = null
           if (problem != null) error("JPEG save failed: $problem")
           else callbackHandler.post { listener.onJpegSaved(current.file, current.width, current.height, data.size.toLong()) }
-        }
+        } else { current.file.delete() }
       }
+      if (!posted) current.file.delete()
     }
   }
 

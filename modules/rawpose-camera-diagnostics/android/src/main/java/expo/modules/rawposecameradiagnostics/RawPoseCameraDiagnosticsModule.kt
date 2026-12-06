@@ -20,6 +20,16 @@ import java.util.concurrent.atomic.AtomicInteger
 
 /** Read-only public characteristics. This never opens a camera. */
 class RawPoseCameraDiagnosticsModule : Module() {
+  companion object {
+    private var processBackend: String? = null
+    @Synchronized fun backend(requested: String): String {
+      if (processBackend == null && requested in listOf("vision", "camera2")) {
+        if (requested == "camera2" && !BuildConfig.RAWPOSE_CAMERA2_EXPERIMENT) return "disabled"
+        processBackend = requested
+      }
+      return processBackend ?: "unselected"
+    }
+  }
   private val sceneCaptureCount = AtomicInteger(0)
   private fun diagnosticId(id: String): Any =
     if (id.matches(Regex("[0-9]{1,12}"))) id else JSONObject.NULL
@@ -37,6 +47,7 @@ class RawPoseCameraDiagnosticsModule : Module() {
     OnCreate {
       appContext.reactContext?.getSharedPreferences("rawpose_scene_hdr", 0)?.edit()?.clear()?.apply()
     }
+    AsyncFunction("cameraBackendAsync") { requested: String -> backend(requested) }
     AsyncFunction("sceneHdrExperimentAvailableAsync") {
       BuildConfig.RAWPOSE_SCENE_HDR_EXPERIMENT
     }

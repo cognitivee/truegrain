@@ -1,6 +1,6 @@
 {
   "name": "truegrain",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "private": true,
   "description": "Offline photography camera with optional pose references.",
   "license": "MIT",

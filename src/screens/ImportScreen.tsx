@@ -1,7 +1,8 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import * as ImagePicker from 'expo-image-picker';
 import { ArrowUpRight, Camera, Check, ImageSquare } from 'phosphor-react-native';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { requireOptionalNativeModule } from 'expo-modules-core';
 import {
   ActivityIndicator,
   Alert,
@@ -28,6 +29,14 @@ import { colors, spacing, typography } from '@/theme';
 import type { ReferenceImage } from '@/types/media';
 import type { RootStackParamList } from '@/types/navigation';
 
+const backendModule =
+  Platform.OS === 'android'
+    ? requireOptionalNativeModule<{
+        camera2ExperimentAvailableAsync(): Promise<boolean>;
+        cameraBackendAsync(requested: string): Promise<string>;
+      }>('RawPoseCameraDiagnostics')
+    : null;
+
 type ImportScreenProps = NativeStackScreenProps<RootStackParamList, 'Import'>;
 
 // Android 12+ provides tonal resources through React Native's PlatformColor.
@@ -42,12 +51,55 @@ const libraryInk = hasDynamicColor
 export function ImportScreen({ navigation }: ImportScreenProps) {
   const [selectedPose, setSelectedPose] = useState<SampleId | null>(null);
   const [isPicking, setIsPicking] = useState(false);
+  const [available, setAvailable] = useState(false);
+  const [mode, setMode] = useState<'vision' | 'camera2'>('vision');
+  const [claimed, setClaimed] = useState(false);
+  const [claiming, setClaiming] = useState(false);
+  useEffect(() => {
+    if (!backendModule) return;
+    void Promise.all([
+      backendModule.camera2ExperimentAvailableAsync(),
+      backendModule.cameraBackendAsync(''),
+    ])
+      .then(([enabled, current]) => {
+        setAvailable(enabled);
+        if (current === 'vision' || current === 'camera2') {
+          setMode(current);
+          setClaimed(true);
+        }
+      })
+      .catch(() => {});
+  }, []);
+  const enter = useCallback(
+    async (reference?: ReferenceImage) => {
+      if (claiming) return;
+      setClaiming(true);
+      try {
+        const actual = backendModule ? await backendModule.cameraBackendAsync(mode) : 'vision';
+        if (actual !== mode)
+          throw new Error(
+            'The camera backend is already selected for this process. Restart the app to change it.',
+          );
+        setClaimed(true);
+        if (actual === 'camera2') navigation.navigate('Camera2', { reference });
+        else navigation.navigate('Camera', { reference });
+      } catch (cause) {
+        Alert.alert(
+          'Camera unavailable',
+          cause instanceof Error ? cause.message : 'Could not select camera backend.',
+        );
+      } finally {
+        setClaiming(false);
+      }
+    },
+    [claiming, mode, navigation],
+  );
 
   const goToCamera = useCallback(
     (reference: ReferenceImage) => {
-      navigation.navigate('Camera', { reference });
+      void enter(reference);
     },
-    [navigation],
+    [enter],
   );
 
   const pickFromLibrary = useCallback(async () => {
@@ -116,7 +168,7 @@ export function ImportScreen({ navigation }: ImportScreenProps) {
         <Pressable
           accessibilityRole="button"
           disabled={isPicking}
-          onPress={() => navigation.navigate('Camera', {})}
+          onPress={() => void enter()}
           style={({ pressed }) => [styles.directCamera, pressed && styles.pressed]}
         >
           <Camera size={26} weight="regular" color={colors.ink} />
@@ -124,6 +176,19 @@ export function ImportScreen({ navigation }: ImportScreenProps) {
           <ArrowUpRight size={20} color={colors.ink} />
         </Pressable>
 
+        {available ? (
+          <Pressable
+            accessibilityRole="button"
+            disabled={claimed || claiming}
+            onPress={() => setMode(mode === 'vision' ? 'camera2' : 'vision')}
+            style={styles.import}
+          >
+            <Text style={styles.importLabel}>
+              Camera mode: {mode === 'camera2' ? 'Camera2 experimental' : 'Normal'}
+              {claimed ? ' (restart app to change)' : ' · tap to change'}
+            </Text>
+          </Pressable>
+        ) : null}
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ busy: isPicking, disabled: isPicking }}

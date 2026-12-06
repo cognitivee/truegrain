@@ -2,6 +2,8 @@ package expo.modules.rawposecameradiagnostics
 
 import android.content.Context
 import android.graphics.Matrix
+import android.graphics.BitmapFactory
+import android.media.ExifInterface
 import android.graphics.SurfaceTexture
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
@@ -74,7 +76,7 @@ class Camera2PreviewView(context: Context, appContext: AppContext) : ExpoView(co
   override fun onHostResume() { resumed = true; reconcile() }
   override fun onHostPause() { resumed = false; stop() }
   override fun onHostDestroy() { resumed = false; stop() }
-  private fun wanted() = !destroyed && isAttachedToWindow && resumed && active && !cameraId.isNullOrBlank() && texture.isAvailable && BuildConfig.RAWPOSE_CAMERA2_EXPERIMENT
+  private fun wanted() = !destroyed && isAttachedToWindow && resumed && active && !cameraId.isNullOrBlank() && texture.isAvailable && BuildConfig.RAWPOSE_CAMERA2_EXPERIMENT && RawPoseCameraDiagnosticsModule.backend("") == "camera2"
   private fun reconcile() {
     if (active && !BuildConfig.RAWPOSE_CAMERA2_EXPERIMENT && !blocked) {
       blocked = true
@@ -138,9 +140,20 @@ class Camera2PreviewView(context: Context, appContext: AppContext) : ExpoView(co
               this@Camera2PreviewView.onError(mapOf("cameraId" to id, "message" to message))
             }
             override fun onJpegSaved(file: File, width: Int, height: Int, bytes: Long) {
-              val promise = pending ?: return
+              val promise = pending
+              if (promise == null) { file.delete(); return }
               pending = null
-              promise.resolve(mapOf("uri" to Uri.fromFile(file).toString(), "width" to width, "height" to height, "bytes" to bytes, "cameraId" to id))
+              try {
+                val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeFile(file.absolutePath, options)
+                check(options.outWidth > 0 && options.outHeight > 0) { "Invalid JPEG dimensions" }
+                val orientation = ExifInterface(file.absolutePath).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+                val rotated = orientation in listOf(ExifInterface.ORIENTATION_ROTATE_90, ExifInterface.ORIENTATION_ROTATE_270, ExifInterface.ORIENTATION_TRANSPOSE, ExifInterface.ORIENTATION_TRANSVERSE)
+                promise.resolve(mapOf("uri" to Uri.fromFile(file).toString(), "width" to (if (rotated) options.outHeight else options.outWidth), "height" to (if (rotated) options.outWidth else options.outHeight), "bytes" to bytes, "cameraId" to id))
+              } catch (e: Exception) {
+                file.delete()
+                promise.reject("ERR_CAMERA2", "Could not read captured JPEG: ${e.message}", e)
+              }
             }
           })
           controller = instance
