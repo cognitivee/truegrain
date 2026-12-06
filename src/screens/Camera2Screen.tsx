@@ -22,18 +22,10 @@ import type { OverlayTransform } from '@/types/camera';
 import type { Capture } from '@/types/media';
 import type { RootStackParamList } from '@/types/navigation';
 import { camera2CaptureIsValid } from '@/utils/camera2Capture';
+import { camera2Inventory, type Camera2Candidate } from '@/utils/camera2Inventory';
 
-type Candidate = {
-  id: string;
-  public: boolean;
-  logical: boolean;
-  facing: number | null;
-  focalMm: number | null;
-  sensorWidthMm: number | null;
-  sensorHeightMm: number | null;
-};
 const diagnostics = requireOptionalNativeModule<{
-  discoverCamera2CandidatesAsync(): Promise<Candidate[]>;
+  discoverCamera2CandidatesAsync(): Promise<Camera2Candidate[]>;
 }>('RawPoseCameraDiagnostics');
 type Props = NativeStackScreenProps<RootStackParamList, 'Camera2'>;
 
@@ -42,7 +34,7 @@ export function Camera2Screen({ route, navigation }: Props) {
   const focused = useIsFocused();
   const insets = useSafeAreaInsets();
   const [foreground, setForeground] = useState(AppState.currentState === 'active');
-  const [candidates, setCandidates] = useState<Candidate[]>([]);
+  const [candidates, setCandidates] = useState<Camera2Candidate[]>([]);
   const [id, setId] = useState<string>();
   const [enabled, setEnabled] = useState(true);
   const [ready, setReady] = useState(false);
@@ -56,8 +48,11 @@ export function Camera2Screen({ route, navigation }: Props) {
   const [mirrored, setMirrored] = useState(false);
   const [resetKey, setResetKey] = useState(0);
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
+  const [available, setAvailable] = useState({ width: 0, height: 0 });
+  const [aspectRatio, setAspectRatio] = useState(3 / 4);
   const preview = useRef<Camera2PreviewHandle>(null);
   const captureBusy = useRef(false);
+  const initialScan = useRef(false);
   const opacity = useSharedValue<number>(overlay.defaultOpacity);
   const transform = useSharedValue<OverlayTransform>({
     translateX: 0,
@@ -84,7 +79,8 @@ export function Camera2Screen({ route, navigation }: Props) {
         throw new Error('Camera permission is required. Enable it in system settings.');
       if (!diagnostics) throw new Error('Camera2 module unavailable.');
       const found = await diagnostics.discoverCamera2CandidatesAsync();
-      setCandidates(found);
+      setCandidates(camera2Inventory(found).candidates);
+      setId((current) => camera2Inventory(found, current).selected?.id);
       if (!found.length) setError('No queryable Camera2 IDs found.');
       else setError(undefined);
     } catch (cause) {
@@ -93,6 +89,14 @@ export function Camera2Screen({ route, navigation }: Props) {
       setScanning(false);
     }
   };
+  useEffect(() => {
+    if (focused && foreground && !initialScan.current) {
+      initialScan.current = true;
+      void scan();
+    }
+    // Discovery is initiated once; retries are explicit.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focused, foreground]);
   const select = (next: string) => {
     if (busy || next === id) return;
     setReady(false);
@@ -172,7 +176,8 @@ export function Camera2Screen({ route, navigation }: Props) {
         </Pressable>
       </View>
       <Text style={styles.note}>
-        Scan, then choose an ID. Flash, zoom, focus and HDR unavailable.
+        Camera availability is confirmed when its preview starts. Flash, zoom, focus and HDR
+        unavailable.
       </Text>
       <ScrollView horizontal style={styles.candidates} contentContainerStyle={styles.row}>
         {candidates.map((candidate) => (
@@ -197,58 +202,73 @@ export function Camera2Screen({ route, navigation }: Props) {
           </Pressable>
         ))}
       </ScrollView>
-      <View style={styles.preview} onLayout={(event) => setViewport(event.nativeEvent.layout)}>
-        {id ? (
-          <Camera2Preview
-            ref={preview}
-            cameraId={id}
-            active={active}
-            style={StyleSheet.absoluteFill}
-            onState={(event) => {
-              if (
-                event.nativeEvent.cameraId === id &&
-                event.nativeEvent.state !== 'preview_started'
-              )
-                setReady(false);
-            }}
-            onFirstFrame={(event) => {
-              if (event.nativeEvent.cameraId === id && active) {
-                setReady(true);
-                setError(undefined);
-                setFrames((previous) => ({ ...previous, [id]: true }));
-              }
-            }}
-            onError={(event) => {
-              if (event.nativeEvent.cameraId === id) {
-                setReady(false);
-                setError(event.nativeEvent.message);
-              }
-            }}
-          />
-        ) : null}
-        {reference ? (
-          <GhostOverlay
-            source={{ uri: reference.uri }}
-            opacity={opacity}
-            transform={transform}
-            locked={locked}
-            mirrored={mirrored}
-            resetKey={resetKey}
-          />
-        ) : null}
-        <GridOverlay />
-        {error ? (
-          <Pressable
-            style={styles.error}
-            accessibilityRole="button"
-            onPress={id ? retry : () => void scan()}
-          >
-            <Text style={styles.text}>
-              {error}
-              {id ? '\nTap to retry selected ID' : ''}
-            </Text>
-          </Pressable>
-        ) : null}
+      <View style={styles.previewArea} onLayout={(event) => setAvailable(event.nativeEvent.layout)}>
+        <View
+          style={[
+            styles.preview,
+            {
+              width: Math.min(available.width, available.height * aspectRatio),
+              height: Math.min(available.height, available.width / aspectRatio),
+            },
+          ]}
+          onLayout={(event) => setViewport(event.nativeEvent.layout)}
+        >
+          {id ? (
+            <Camera2Preview
+              ref={preview}
+              cameraId={id}
+              active={active}
+              style={StyleSheet.absoluteFill}
+              onAspectRatio={(event) => {
+                if (event.nativeEvent.cameraId === id && event.nativeEvent.aspectRatio > 0)
+                  setAspectRatio(event.nativeEvent.aspectRatio);
+              }}
+              onState={(event) => {
+                if (
+                  event.nativeEvent.cameraId === id &&
+                  event.nativeEvent.state !== 'preview_started'
+                )
+                  setReady(false);
+              }}
+              onFirstFrame={(event) => {
+                if (event.nativeEvent.cameraId === id && active) {
+                  setReady(true);
+                  setError(undefined);
+                  setFrames((previous) => ({ ...previous, [id]: true }));
+                }
+              }}
+              onError={(event) => {
+                if (event.nativeEvent.cameraId === id) {
+                  setReady(false);
+                  setError(event.nativeEvent.message);
+                }
+              }}
+            />
+          ) : null}
+          {reference ? (
+            <GhostOverlay
+              source={{ uri: reference.uri }}
+              opacity={opacity}
+              transform={transform}
+              locked={locked}
+              mirrored={mirrored}
+              resetKey={resetKey}
+            />
+          ) : null}
+          <GridOverlay />
+          {error ? (
+            <Pressable
+              style={styles.error}
+              accessibilityRole="button"
+              onPress={id ? retry : () => void scan()}
+            >
+              <Text style={styles.text}>
+                {error}
+                {id ? '\nTap to retry selected ID' : ''}
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
       </View>
       <RecipeStrip
         selected={recipe}
@@ -292,7 +312,13 @@ const styles = StyleSheet.create({
   selected: { borderColor: colors.accent },
   text: { color: colors.textPrimary },
   note: { color: colors.textSecondary, paddingHorizontal: spacing.xs },
-  preview: { flex: 1, backgroundColor: colors.black, overflow: 'hidden' },
+  previewArea: {
+    flex: 1,
+    backgroundColor: colors.black,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  preview: { backgroundColor: colors.black, overflow: 'hidden' },
   error: {
     position: 'absolute',
     top: 8,

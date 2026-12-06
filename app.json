@@ -2,7 +2,7 @@
   "expo": {
     "name": "RawPose",
     "slug": "truegrain",
-    "version": "0.4.3",
+    "version": "0.5.0",
     "scheme": "truegrain",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
@@ -20,7 +20,7 @@
     },
     "android": {
       "package": "com.rawpose.app",
-      "versionCode": 11,
+      "versionCode": 12,
       "permissions": [
         "android.permission.CAMERA"
       ],

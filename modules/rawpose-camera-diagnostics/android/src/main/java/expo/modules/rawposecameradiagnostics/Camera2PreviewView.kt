@@ -32,6 +32,7 @@ class Camera2PreviewView(context: Context, appContext: AppContext) : ExpoView(co
   private val onState by EventDispatcher()
   private val onError by EventDispatcher()
   private val onFirstFrame by EventDispatcher()
+  private val onAspectRatio by EventDispatcher()
   private val main = Handler(Looper.getMainLooper())
   private val texture = TextureView(context)
   private val executor = Executors.newSingleThreadExecutor()
@@ -127,6 +128,9 @@ class Camera2PreviewView(context: Context, appContext: AppContext) : ExpoView(co
           loading = false
           currentTexture.setDefaultBufferSize(preview.width, preview.height)
           previewSize = preview; sensor = orientation; front = facing == CameraCharacteristics.LENS_FACING_FRONT
+          val displayDegrees = when (display?.rotation) { Surface.ROTATION_90 -> 90; Surface.ROTATION_180 -> 180; Surface.ROTATION_270 -> 270; else -> 0 }
+          val rotated = (orientation + displayDegrees) % 180 != 0
+          onAspectRatio(mapOf("cameraId" to id, "aspectRatio" to (if (rotated) jpeg.height.toDouble() / jpeg.width else jpeg.width.toDouble() / jpeg.height)))
           Log.i("RawPoseCamera2", JSONObject(mapOf("event" to "sizes", "id" to id, "generation" to token,
             "sensorOrientation" to orientation, "displayRotation" to (display?.rotation ?: Surface.ROTATION_0),
             "front" to front, "preview" to preview.toString(), "jpeg" to jpeg.toString())).toString())

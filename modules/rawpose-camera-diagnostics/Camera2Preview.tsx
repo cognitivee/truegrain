@@ -15,6 +15,7 @@ export type Camera2PreviewProps = ViewProps & {
   active?: boolean;
   onState?: (event: NativeSyntheticEvent<{ cameraId: string; state: Camera2State }>) => void;
   onError?: (event: NativeSyntheticEvent<{ cameraId: string; message: string }>) => void;
+  onAspectRatio?: (event: NativeSyntheticEvent<{ cameraId: string; aspectRatio: number }>) => void;
   onFirstFrame?: (event: NativeSyntheticEvent<{ cameraId: string }>) => void;
 };
 export type Camera2PreviewHandle = Component<Camera2PreviewProps> & {

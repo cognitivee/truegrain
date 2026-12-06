@@ -39,7 +39,7 @@ class RawPoseCameraDiagnosticsModule : Module() {
     View(Camera2PreviewView::class) {
       Prop("cameraId") { view: Camera2PreviewView, id: String? -> view.setCameraId(id) }
       Prop("active") { view: Camera2PreviewView, active: Boolean? -> view.setActive(active ?: false) }
-      Events("onState", "onError", "onFirstFrame")
+      Events("onState", "onError", "onFirstFrame", "onAspectRatio")
       OnViewDidUpdateProps { view -> view.update() }
       OnViewDestroys { view -> view.destroy() }
       AsyncFunction("captureAsync") { view: Camera2PreviewView, promise: Promise -> view.capture(promise) }
@@ -76,6 +76,12 @@ class RawPoseCameraDiagnosticsModule : Module() {
       candidates.mapNotNull { id ->
         try {
           val c = manager.getCameraCharacteristics(id)
+          val capabilities = c.get(C.REQUEST_AVAILABLE_CAPABILITIES)
+          val streams = c.get(C.SCALER_STREAM_CONFIGURATION_MAP)
+          if (streams?.getOutputSizes(ImageFormat.JPEG).isNullOrEmpty() ||
+              streams?.getOutputSizes(android.graphics.SurfaceTexture::class.java).isNullOrEmpty()) return@mapNotNull null
+          if (capabilities?.contains(C.REQUEST_AVAILABLE_CAPABILITIES_DEPTH_OUTPUT) == true &&
+              !capabilities.contains(C.REQUEST_AVAILABLE_CAPABILITIES_BACKWARD_COMPATIBLE)) return@mapNotNull null
           val focal = c.get(C.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)?.firstOrNull()
           val sensor = c.get(C.SENSOR_INFO_PHYSICAL_SIZE)
           val facing = c.get(C.LENS_FACING)

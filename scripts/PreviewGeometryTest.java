@@ -11,7 +11,8 @@ public class PreviewGeometryTest {
             float minX = Float.POSITIVE_INFINITY, maxX = Float.NEGATIVE_INFINITY, minY = minX, maxY = maxX;
             for (int i = 0; i < 4; i++) { minX = Math.min(minX,p[2*i]); maxX = Math.max(maxX,p[2*i]); minY = Math.min(minY,p[2*i+1]); maxY = Math.max(maxY,p[2*i+1]); }
             near(minX+maxX, view[0]); near(minY+maxY, view[1]);
-            if (maxX-minX+0.01 < view[0] || maxY-minY+0.01 < view[1]) throw new AssertionError("not filled");
+            if (maxX-minX > view[0]+0.01 || maxY-minY > view[1]+0.01) throw new AssertionError("cropped");
+            if (Math.abs(maxX-minX-view[0]) > 0.01 && Math.abs(maxY-minY-view[1]) > 0.01) throw new AssertionError("not fitted");
             float edgeX = p[2]-p[0], edgeY = p[3]-p[1];
             int rotation = front ? display : (360-display)%360;
             if (rotation == 0 || rotation == 180) near(edgeY, 0); else near(edgeX, 0);

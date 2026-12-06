@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, fix/rawpose-android-capabilities, fix/rawpose-android-hdr, experiment/rawpose-scene-hdr, experiment/rawpose-camera2-integration]
+    branches: [main, fix/rawpose-android-capabilities, fix/rawpose-android-hdr, experiment/rawpose-scene-hdr, experiment/rawpose-camera2-integration, feat/rawpose-camera2-adaptive]
   workflow_dispatch:
 
 permissions:
@@ -59,12 +59,12 @@ jobs:
 
       - name: Build standalone ARM64 APK
         working-directory: android
-        run: ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a -PrawposeSceneHdrExperiment=${{ github.ref == 'refs/heads/experiment/rawpose-scene-hdr' || github.ref == 'refs/heads/experiment/rawpose-camera2-integration' }} -PrawposeCamera2Experiment=${{ github.ref == 'refs/heads/experiment/rawpose-camera2-integration' }} --no-daemon
+        run: ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a -PrawposeSceneHdrExperiment=${{ github.ref == 'refs/heads/experiment/rawpose-scene-hdr' || github.ref == 'refs/heads/experiment/rawpose-camera2-integration' }} -PrawposeCamera2Experiment=${{ github.ref == 'refs/heads/experiment/rawpose-camera2-integration' || github.ref == 'refs/heads/feat/rawpose-camera2-adaptive' }} --no-daemon
 
       - name: Select artifact name
         id: artifact
         env:
-          EXPERIMENTAL: ${{ github.ref == 'refs/heads/experiment/rawpose-camera2-integration' }}
+          EXPERIMENTAL: ${{ (github.ref == 'refs/heads/experiment/rawpose-camera2-integration' || github.ref == 'refs/heads/feat/rawpose-camera2-adaptive') }}
         run: |
           if [ "$EXPERIMENTAL" = true ]; then
             echo "name=rawpose-camera2-experiment-arm64-v8a" >> "$GITHUB_OUTPUT"

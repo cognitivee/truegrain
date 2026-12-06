@@ -13,7 +13,7 @@ public final class PreviewGeometry {
     float bh = sensor % 180 == 0 ? bufferHeight : bufferWidth;
     float rw = rotation % 180 == 0 ? bw : bh;
     float rh = rotation % 180 == 0 ? bh : bw;
-    float scale = Math.max(width / rw, height / rh);
+    float scale = Math.min(width / rw, height / rh);
     float[] result = new float[8];
     for (int i = 0; i < 4; i++) {
       float x = (i == 1 || i == 2 ? .5f : -.5f) * bw;
