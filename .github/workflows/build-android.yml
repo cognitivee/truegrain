@@ -44,6 +44,10 @@ jobs:
 
       - name: Validate application
         run: |
+          mkdir -p .geometry-test
+          javac -d .geometry-test modules/rawpose-camera-diagnostics/android/src/main/java/expo/modules/rawposecameradiagnostics/PreviewGeometry.java scripts/PreviewGeometryTest.java
+          java -cp .geometry-test PreviewGeometryTest
+          rm -r .geometry-test
           node --test scripts/*.test.mjs
           npm run typecheck
           npm run lint
@@ -56,6 +60,17 @@ jobs:
       - name: Build standalone ARM64 APK
         working-directory: android
         run: ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a -PrawposeSceneHdrExperiment=${{ github.ref == 'refs/heads/experiment/rawpose-scene-hdr' || github.ref == 'refs/heads/experiment/rawpose-camera2-integration' }} -PrawposeCamera2Experiment=${{ github.ref == 'refs/heads/experiment/rawpose-camera2-integration' }} --no-daemon
+
+      - name: Select artifact name
+        id: artifact
+        env:
+          EXPERIMENTAL: ${{ github.ref == 'refs/heads/experiment/rawpose-camera2-integration' }}
+        run: |
+          if [ "$EXPERIMENTAL" = true ]; then
+            echo "name=rawpose-camera2-experiment-arm64-v8a" >> "$GITHUB_OUTPUT"
+          else
+            echo "name=rawpose-test-arm64-v8a" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Prepare test APK
         run: |
@@ -77,7 +92,7 @@ jobs:
       - name: Upload test APK
         uses: actions/upload-artifact@v4
         with:
-          name: rawpose-test-arm64-v8a
+          name: ${{ steps.artifact.outputs.name }}
           path: test-apk/
           if-no-files-found: error
           retention-days: 7

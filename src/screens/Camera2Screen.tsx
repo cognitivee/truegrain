@@ -192,7 +192,7 @@ export function Camera2Screen({ route, navigation }: Props) {
             </Text>
             <Text style={styles.note}>
               {frames[candidate.id] ? 'Frame seen' : 'Unverified'} ·{' '}
-              {jpegs[candidate.id] ? 'JPEG saved' : 'JPEG untested'}
+              {jpegs[candidate.id] ? 'JPEG in cache' : 'JPEG untested'}
             </Text>
           </Pressable>
         ))}

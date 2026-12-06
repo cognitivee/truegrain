@@ -10,12 +10,14 @@ import android.media.ImageReader
 import android.os.Handler
 import android.os.HandlerThread
 import android.util.Size
+import android.util.Log
+import org.json.JSONObject
 import android.view.Surface
 import java.io.File
 import java.util.concurrent.Executors
 
 /** Single-use foreground session. All listener callbacks are posted to callbackHandler. */
-class Camera2JpegController(context: Context, private val callbackHandler: Handler, private val listener: Listener) {
+class Camera2JpegController(context: Context, private val callbackHandler: Handler, private val listener: Listener, private val sessionGeneration: Int) {
   interface Listener {
     fun onState(state: State)
     fun onError(message: String)
@@ -42,6 +44,10 @@ class Camera2JpegController(context: Context, private val callbackHandler: Handl
   private val thread = HandlerThread("RawPoseCamera2").apply { start() }
   private val worker = Handler(thread.looper)
   private val io = Executors.newSingleThreadExecutor()
+  private var requestedId = ""
+  private fun log(event: String, fields: Map<String, Any?> = emptyMap()) {
+    Log.i("RawPoseCamera2", JSONObject(mapOf("event" to event, "id" to requestedId, "generation" to sessionGeneration) + fields).toString())
+  }
   private var used = false
   private var lease = false
   private var submitted = false
@@ -63,13 +69,14 @@ class Camera2JpegController(context: Context, private val callbackHandler: Handl
     var writing = false
   }
   private fun state(s: State) { callbackHandler.post { listener.onState(s) } }
-  private fun error(message: String) { callbackHandler.post { listener.onError(message) } }
+  private fun error(message: String) { log("error", mapOf("message" to message)); callbackHandler.post { listener.onError(message) } }
 
   /** CAMERA permission is required. Caller owns the valid Surface until CLOSED. */
   fun open(id: String, preview: Surface, previewSize: Size, jpegSize: Size) {
     worker.post {
       if (used) { error("Controller is single-use"); return@post }
       used = true
+      requestedId = id
       synchronized(lock) { if (!leased) { leased = true; lease = true } }
       if (!lease) { error("Another Camera2 controller has not closed"); finish(); return@post }
       try {
@@ -86,6 +93,7 @@ class Camera2JpegController(context: Context, private val callbackHandler: Handl
         manager.openCamera(id, object : CameraDevice.StateCallback() {
           override fun onOpened(camera: CameraDevice) {
             device = camera
+            log("opened")
             if (closing || gen != generation) closeDevice(camera) else configure(camera, preview, output, gen)
           }
           override fun onDisconnected(camera: CameraDevice) {
@@ -113,6 +121,7 @@ class Camera2JpegController(context: Context, private val callbackHandler: Handl
         override fun onConfigured(s: CameraCaptureSession) {
           if (closing || gen != generation) { s.close(); return }
           session = s
+          log("configured")
           try {
             val request = camera.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW)
             request.addTarget(preview)
@@ -155,10 +164,12 @@ class Camera2JpegController(context: Context, private val callbackHandler: Handl
         val request = camera.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE)
         request.addTarget(output.surface)
         request.set(CaptureRequest.JPEG_ORIENTATION, orientation)
+        log("capture_request", mapOf("jpegOrientation" to orientation))
         active.capture(request.build(), object : CameraCaptureSession.CaptureCallback() {
           override fun onCaptureCompleted(s: CameraCaptureSession, r: CaptureRequest, result: TotalCaptureResult) {
             if (shot !== current || current.generation != generation) return
             current.timestamp = result.get(CaptureResult.SENSOR_TIMESTAMP)
+            log("capture_result", mapOf("sensorTimestamp" to current.timestamp, "focalMm" to result.get(CaptureResult.LENS_FOCAL_LENGTH)))
             if (current.timestamp == null) fail("JPEG capture has no sensor timestamp") else finishShot(current)
           }
           override fun onCaptureFailed(s: CameraCaptureSession, r: CaptureRequest, failure: CaptureFailure) {
@@ -222,6 +233,7 @@ class Camera2JpegController(context: Context, private val callbackHandler: Handl
     if (closing || finished) return
     closing = true; ++generation
     if (shot != null) { shot = null; error("Capture cancelled by camera closure") }
+    log("close")
     state(State.CLOSING)
     session?.close(); session = null
     reader?.close(); reader = null

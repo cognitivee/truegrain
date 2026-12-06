@@ -11,6 +11,8 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.util.Size
+import android.util.Log
+import org.json.JSONObject
 import android.view.Surface
 import android.view.TextureView
 import android.view.ViewGroup
@@ -24,7 +26,6 @@ import expo.modules.kotlin.views.ExpoView
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.Executors
-import kotlin.math.max
 
 class Camera2PreviewView(context: Context, appContext: AppContext) : ExpoView(context, appContext), TextureView.SurfaceTextureListener {
   override val shouldUseAndroidLayout = true
@@ -96,6 +97,7 @@ class Camera2PreviewView(context: Context, appContext: AppContext) : ExpoView(co
     val id = cameraId ?: return
     val currentTexture = texture.surfaceTexture ?: return
     val token = ++generation
+    Log.i("RawPoseCamera2", JSONObject(mapOf("event" to "requested", "id" to id, "generation" to token)).toString())
     loading = true
     main.postDelayed({
       if (loading && generation == token) {
@@ -106,10 +108,16 @@ class Camera2PreviewView(context: Context, appContext: AppContext) : ExpoView(co
     executor.execute {
       try {
         val sizes = Camera2JpegController.supportedSizes(context, id)
-        val preview = sizes.preview.filter { it.width.toLong() * it.height <= 1920L * 1080 }.maxByOrNull { it.width.toLong() * it.height }
-          ?: sizes.preview.minByOrNull { it.width.toLong() * it.height } ?: error("No preview size")
-        val jpeg = sizes.jpeg.filter { it.width.toLong() * it.height <= 12_000_000L }.maxByOrNull { it.width.toLong() * it.height }
-          ?: sizes.jpeg.minByOrNull { it.width.toLong() * it.height } ?: error("No JPEG size")
+        val conventional = sizes.jpeg.filter { kotlin.math.abs(it.width.toDouble() / it.height - 4.0 / 3.0) < 0.02 }
+        val jpegChoices = conventional.ifEmpty { sizes.jpeg }
+        val jpeg = jpegChoices.filter { it.width.toLong() * it.height <= 13_000_000L }
+          .maxByOrNull { it.width.toLong() * it.height }
+          ?: jpegChoices.minByOrNull { it.width.toLong() * it.height } ?: error("No JPEG size advertised for camera $id")
+        val compatible = sizes.preview.filter { kotlin.math.abs(it.width.toDouble() / it.height - jpeg.width.toDouble() / jpeg.height) < 0.01 }
+        check(compatible.isNotEmpty()) { "No preview size matches JPEG aspect for camera $id" }
+        val preview = compatible.filter { it.width.toLong() * it.height <= 1920L * 1080 }
+          .maxByOrNull { it.width.toLong() * it.height }
+          ?: compatible.minByOrNull { it.width.toLong() * it.height } ?: error("No preview size advertised for camera $id")
         val manager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
         val c = manager.getCameraCharacteristics(id)
         val orientation = c.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: error("Missing sensor orientation")
@@ -119,11 +127,15 @@ class Camera2PreviewView(context: Context, appContext: AppContext) : ExpoView(co
           loading = false
           currentTexture.setDefaultBufferSize(preview.width, preview.height)
           previewSize = preview; sensor = orientation; front = facing == CameraCharacteristics.LENS_FACING_FRONT
+          Log.i("RawPoseCamera2", JSONObject(mapOf("event" to "sizes", "id" to id, "generation" to token,
+            "sensorOrientation" to orientation, "displayRotation" to (display?.rotation ?: Surface.ROTATION_0),
+            "front" to front, "preview" to preview.toString(), "jpeg" to jpeg.toString())).toString())
           transform()
           val output = Surface(currentTexture)
           surface = output; sessionTexture = currentTexture; sessionId = id; closing = false; firstFrame = false; previewStarted = false
           val instance = Camera2JpegController(context, main, object : Camera2JpegController.Listener {
             override fun onState(state: Camera2JpegController.State) {
+              Log.i("RawPoseCamera2", JSONObject(mapOf("event" to state.name.lowercase(), "id" to id, "generation" to token)).toString())
               this@Camera2PreviewView.onState(mapOf("cameraId" to id, "state" to state.name.lowercase()))
               if (state == Camera2JpegController.State.PREVIEW_STARTED && !closing) {
                 previewStarted = true
@@ -145,6 +157,7 @@ class Camera2PreviewView(context: Context, appContext: AppContext) : ExpoView(co
               }
             }
             override fun onError(message: String) {
+              Log.e("RawPoseCamera2", JSONObject(mapOf("event" to "error", "id" to id, "generation" to token, "message" to message)).toString())
               blocked = true; rejectPending(message)
               this@Camera2PreviewView.onError(mapOf("cameraId" to id, "message" to message))
             }
@@ -157,6 +170,7 @@ class Camera2PreviewView(context: Context, appContext: AppContext) : ExpoView(co
                 BitmapFactory.decodeFile(file.absolutePath, options)
                 check(options.outWidth > 0 && options.outHeight > 0) { "Invalid JPEG dimensions" }
                 val orientation = ExifInterface(file.absolutePath).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+                Log.i("RawPoseCamera2", JSONObject(mapOf("event" to "cache_jpeg_saved", "id" to id, "generation" to token, "width" to options.outWidth, "height" to options.outHeight, "bytes" to bytes, "exifOrientation" to orientation)).toString())
                 val rotated = orientation in listOf(ExifInterface.ORIENTATION_ROTATE_90, ExifInterface.ORIENTATION_ROTATE_270, ExifInterface.ORIENTATION_TRANSPOSE, ExifInterface.ORIENTATION_TRANSVERSE)
                 promise.resolve(mapOf("uri" to Uri.fromFile(file).toString(), "width" to (if (rotated) options.outHeight else options.outWidth), "height" to (if (rotated) options.outWidth else options.outHeight), "bytes" to bytes, "cameraId" to id))
               } catch (e: Exception) {
@@ -164,7 +178,7 @@ class Camera2PreviewView(context: Context, appContext: AppContext) : ExpoView(co
                 promise.reject("ERR_CAMERA2", "Could not read captured JPEG: ${e.message}", e)
               }
             }
-          })
+          }, token)
           controller = instance
           instance.open(id, output, preview, jpeg)
         }
@@ -172,6 +186,7 @@ class Camera2PreviewView(context: Context, appContext: AppContext) : ExpoView(co
         main.post {
           if (token == generation) {
             loading = false; blocked = true
+            Log.e("RawPoseCamera2", JSONObject(mapOf("event" to "error", "id" to id, "generation" to token, "message" to (e.message ?: "Camera setup failed"))).toString())
             onError(mapOf("cameraId" to id, "message" to (e.message ?: "Camera setup failed")))
           }
         }
@@ -203,6 +218,7 @@ class Camera2PreviewView(context: Context, appContext: AppContext) : ExpoView(co
     if (transformedRotation != display?.rotation) transform()
     if (previewStarted && !closing && !firstFrame && wanted() && surface === texture.surfaceTexture) {
       firstFrame = true
+      Log.i("RawPoseCamera2", JSONObject(mapOf("event" to "first_frame", "id" to (sessionId ?: ""), "generation" to generation)).toString())
       onFirstFrame(mapOf("cameraId" to (sessionId ?: return)))
     }
   }
@@ -213,19 +229,9 @@ class Camera2PreviewView(context: Context, appContext: AppContext) : ExpoView(co
     if (w <= 0 || h <= 0) return
     val degrees = when (display?.rotation) { Surface.ROTATION_90 -> 90; Surface.ROTATION_180 -> 180; Surface.ROTATION_270 -> 270; else -> 0 }
     transformedRotation = display?.rotation
-    val rotation = (sensor + (if (front) degrees else -degrees) + 360) % 360
-    val rw = if (rotation % 180 == 0) size.width.toFloat() else size.height.toFloat()
-    val rh = if (rotation % 180 == 0) size.height.toFloat() else size.width.toFloat()
-    val scale = max(w / rw, h / rh)
+    // The camera producer supplies sensor orientation; do not apply it twice.
     val src = floatArrayOf(0f, 0f, w, 0f, w, h, 0f, h)
-    val dst = FloatArray(8)
-    for (i in 0..3) {
-      val x = (src[i * 2] / w - .5f) * size.width
-      val y = (src[i * 2 + 1] / h - .5f) * size.height
-      val (rx, ry) = when (rotation) { 90 -> -y to x; 180 -> -x to -y; 270 -> y to -x; else -> x to y }
-      dst[i * 2] = w / 2 + (if (front) -rx else rx) * scale
-      dst[i * 2 + 1] = h / 2 + ry * scale
-    }
+    val dst = PreviewGeometry.corners(w.toInt(), h.toInt(), size.width, size.height, sensor, degrees, front)
     texture.setTransform(Matrix().apply { setPolyToPoly(src, 0, dst, 0, 4) })
   }
 }
