@@ -5,7 +5,7 @@ import * as MediaLibrary from 'expo-media-library';
 import * as Sharing from 'expo-sharing';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useState } from 'react';
-import { Alert, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import { Alert, Image, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BeforeAfterSlider } from '@/components/BeforeAfterSlider';
@@ -45,7 +45,7 @@ export function CompareScreen({ route, navigation }: CompareScreenProps) {
         setSaveState('idle');
         Alert.alert(
           'Permission needed',
-          'Allow PoseGhost to add photos to your library, then try again.',
+          'Allow RawPose to add photos to your library, then try again.',
         );
         return;
       }
@@ -73,8 +73,8 @@ export function CompareScreen({ route, navigation }: CompareScreenProps) {
       }
 
       await Sharing.shareAsync(capture.uri, {
-        mimeType: 'image/jpeg',
-        dialogTitle: 'Share your PoseGhost capture',
+        mimeType: capture.mimeType,
+        dialogTitle: 'Share your RawPose capture',
       });
     } catch (cause) {
       Alert.alert(
@@ -84,7 +84,7 @@ export function CompareScreen({ route, navigation }: CompareScreenProps) {
     } finally {
       setIsSharing(false);
     }
-  }, [capture.uri, isSharing]);
+  }, [capture.mimeType, capture.uri, isSharing]);
 
   const saved = saveState === 'saved';
 
@@ -92,19 +92,21 @@ export function CompareScreen({ route, navigation }: CompareScreenProps) {
     <SafeAreaView style={styles.screen}>
       <StatusBar style="light" hidden={false} />
       <View style={styles.header}>
-        <Text accessibilityRole="header" style={styles.title}>Compare</Text>
+        <Text accessibilityRole="header" style={styles.title}>{reference ? 'Compare' : 'Photo'}</Text>
         <Text style={styles.dimensions}>{capture.width} × {capture.height}</Text>
       </View>
 
       <View style={styles.stage} onLayout={measureStage}>
-        <View
-          style={[styles.legend, { width: frameWidth || stage.width }]}
-          onLayout={(event) => setLegendHeight(event.nativeEvent.layout.height)}
-        >
-          <Text style={styles.legendLabel}>Reference</Text>
-          <Text style={styles.legendLabel}>Photo</Text>
-        </View>
-        {frameWidth > 0 ? (
+        {reference ? (
+          <View
+            style={[styles.legend, { width: frameWidth || stage.width }]}
+            onLayout={(event) => setLegendHeight(event.nativeEvent.layout.height)}
+          >
+            <Text style={styles.legendLabel}>Reference</Text>
+            <Text style={styles.legendLabel}>Photo</Text>
+          </View>
+        ) : null}
+        {frameWidth > 0 && reference ? (
           <BeforeAfterSlider
             referenceUri={reference.uri}
             captureUri={capture.uri}
@@ -113,6 +115,14 @@ export function CompareScreen({ route, navigation }: CompareScreenProps) {
             referenceViewport={capture.referenceViewport}
             width={frameWidth}
             height={frameHeight}
+          />
+        ) : null}
+        {frameWidth > 0 && !reference ? (
+          <Image
+            accessibilityLabel="Captured photo"
+            source={{ uri: capture.uri }}
+            resizeMode="contain"
+            style={{ width: frameWidth, height: frameHeight }}
           />
         ) : null}
       </View>

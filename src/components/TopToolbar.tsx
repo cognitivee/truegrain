@@ -12,6 +12,7 @@ interface TopToolbarProps {
   hdrRequested: boolean;
   hdrPending: boolean;
   hdrSupported: boolean;
+  hdrUnavailableReason?: string;
   onToggleHdr: () => void;
   onNativeCamera: () => void;
   nativeCameraBusy: boolean;
@@ -25,15 +26,16 @@ export function TopToolbar({
   hdrRequested,
   hdrPending,
   hdrSupported,
+  hdrUnavailableReason,
   onToggleHdr,
   onNativeCamera,
   nativeCameraBusy,
 }: TopToolbarProps) {
   const hdrActive = hdrEnabled && hdrSupported;
   let hdrStatus = 'Off';
-  if (!hdrSupported) hdrStatus = 'N/A';
+  if (!hdrSupported) hdrStatus = hdrUnavailableReason ? 'Unverified' : 'N/A';
   else if (hdrPending) hdrStatus = 'Applying…';
-  else if (hdrActive) hdrStatus = 'On';
+  else if (hdrActive) hdrStatus = 'Reported';
   else if (hdrRequested) hdrStatus = 'Inactive';
 
   return (
@@ -47,11 +49,11 @@ export function TopToolbar({
           accessibilityRole="switch"
           accessibilityLabel={
             !hdrSupported
-              ? 'Hardware HDR is unavailable'
+              ? (hdrUnavailableReason ?? 'Hardware HDR is unavailable')
               : hdrPending
                 ? 'Hardware HDR status pending'
                 : hdrActive
-                  ? 'Hardware HDR is active'
+                  ? 'Photo HDR session reported enabled; output is unverified'
                   : hdrRequested
                     ? 'Hardware HDR was requested but is not active'
                     : 'Hardware HDR is off'
@@ -63,7 +65,15 @@ export function TopToolbar({
           }}
           style={({ pressed }) => [styles.hdr, pressed && styles.pressed]}
         >
-          <Text style={[styles.hdrLabel, !hdrSupported && styles.unavailable, hdrActive && styles.active]}>HDR</Text>
+          <Text
+            style={[
+              styles.hdrLabel,
+              !hdrSupported && styles.unavailable,
+              hdrActive && styles.active,
+            ]}
+          >
+            HDR
+          </Text>
           <Text style={[styles.hdrStatus, hdrPending && styles.active]}>{hdrStatus}</Text>
         </Pressable>
 
@@ -76,7 +86,7 @@ export function TopToolbar({
 
         <IconButton
           Icon={Camera}
-          label="Use the native camera"
+          label="Use the native camera and keep the original photo"
           onPress={onNativeCamera}
           busy={nativeCameraBusy}
         />

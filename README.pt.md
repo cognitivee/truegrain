@@ -1,11 +1,12 @@
-# PoseGhost
+# RawPose
 
 [English](README.md) · [Español](README.es.md) · [中文](README.zh.md) · [Português](README.pt.md)
 
 Aplicativo de câmera offline que sobrepõe uma imagem de referência semitransparente à visualização ao vivo da câmera para alinhar poses e enquadramentos antes do disparo. Tudo roda localmente no aparelho: sem conta, sem nuvem e sem uploads.
 
-[**Baixar APK (versão mais recente, arm64)**](https://github.com/cognitivee/poseghost/releases/latest) · [Todas as versões](https://github.com/cognitivee/poseghost/releases)
+O nome RawPose remete ao visual sem retoques, não ao formato RAW. Original mantém a imagem da câmera sem aplicar suavização de pele no app; o dispositivo ainda pode processá-la.
 
+[Versões históricas do Android](https://github.com/cognitivee/truegrain/releases)
 
 ## Capturas de tela
 
@@ -21,18 +22,19 @@ A biblioteca de referências acompanha as cores do sistema Android em aparelhos 
 
 ## Instalação e uso
 
-### Instalar no Android
-1. Baixe o [APK](https://github.com/cognitivee/poseghost/releases/latest) no celular.
-2. Permita a instalação de fontes desconhecidas quando solicitado pelo navegador ou gerenciador de arquivos.
-3. Abra o **PoseGhost** e conceda acesso à câmera e às fotos.
+Use **Open camera** para fotografar diretamente ou escolha uma referência opcional da biblioteca. O visor mantém tons neutros e a tela de revisão permite salvar ou compartilhar nos dois modos.
+
+### Prévia do motor de filme
+
+Original é a opção inicial e usa o arquivo da câmera diretamente. Chrome, Portrait 400 e Gold usam o mesmo shader SDR no visor Skia e na exportação JPEG em resolução completa. As receitas desativam o HDR por hardware. É possível usar o visor nativo e manter a exportação com receita. A câmera do sistema e falhas na exportação preservam Original. O desempenho da GPU e a equivalência das cores ainda precisam de verificação no aparelho. O identificador do app é `com.rawpose.app`.
 
 **Requisitos:** Android 7.0+, CPU `arm64`. O tamanho do APK varia por versão (é necessário espaço adicional para instalar).
 
 ### Como funciona
-1. **Escolha uma referência:** Selecione uma foto da galeria ou use uma das quatro ilustrações originais de poses.
+1. **Escolha uma referência:** Selecione uma foto da galeria ou use uma das quatro ilustrações provisórias de poses.
 2. **Ajuste a sobreposição:** Arraste para mover, faça pinça para escalar e gire com dois dedos para rotacionar. Use o botão **espelhar** para fotos tiradas no espelho ou **reset** se a imagem sair da tela.
 3. **Regule a opacidade:** Reduza o controle deslizante (5%–95%) até conseguir se ver atrás do guia e **trave** a camada para evitar toques acidentais e liberar a pinça para o zoom da câmera.
-4. **Capture e compare:** Fotografe na resolução máxima suportada pelo sensor (com flash, grade de terços, troca de câmera frontal/traseira e HDR por hardware quando disponível). Compare o resultado com o controle antes/depois antes de salvar ou compartilhar. O comparador mantém a posição, escala, rotação e espelhamento da referência no momento da captura.
+4. **Capture e compare:** Fotografe na resolução negociada pela câmera (com flash, grade de terços, troca de câmera frontal/traseira e HDR por hardware quando disponível). Ao usar uma referência, compare o resultado com o controle antes/depois antes de salvar ou compartilhar. O comparador mantém a posição, escala, rotação e espelhamento da referência no momento da captura.
 
 > **Dica:** Se o pipeline de câmera do seu aparelho apresentar problemas com a câmera personalizada, toque em **câmera nativa** na barra superior para delegar a captura ao aplicativo de câmera do sistema.
 
@@ -42,8 +44,8 @@ A biblioteca de referências acompanha as cores do sistema Android em aparelhos 
 
 ### Stack técnica
 - **Framework:** Expo SDK 58, React Native 0.88 (somente New Architecture)
-- **Câmera:** `react-native-vision-camera` 5.2.5 + `react-native-vision-camera-worklets`
-- **Animações e gestos:** `react-native-reanimated` 4.7, `react-native-gesture-handler` 3.3, `react-native-worklets` 0.13 (transformações a 60 fps na thread de UI)
+- **Câmera:** `react-native-vision-camera` 5.2.5 + `react-native-vision-camera-worklets` · Skia 2.14.0 + `react-native-vision-camera-skia` 5.2.5
+- **Animações e gestos:** `react-native-reanimated` 4.7, `react-native-gesture-handler` 3.3, `react-native-worklets` 0.13
 - **Navegação e mídia:** React Navigation 7 (native stack), `expo-image-picker`, `expo-media-library`, `expo-sharing`
 - **UI:** Tema escuro próprio (`StyleSheet` + tokens em `src/theme`), `phosphor-react-native`, fontes Geist
 
@@ -52,7 +54,7 @@ A biblioteca de referências acompanha as cores do sistema Android em aparelhos 
 ```text
 App.tsx                        Providers raiz e Native Stack (Import -> Camera -> Compare)
 src/
-├── assets/samples.ts          Silhuetas de referência incluídas (PNG 1080×1350)
+├── assets/samples.ts          Silhuetas de referência incluídas (PNG 1080×1440)
 ├── components/
 │   ├── BeforeAfterSlider.tsx  Comparador antes/depois com Reanimated
 │   ├── CameraControls.tsx     Obturador, opacidade, flash, espelho, trava, reset, troca de câmera
@@ -95,7 +97,7 @@ npm start                # Inicia o Metro bundler
 | `npm run prebuild` | Regera as pastas nativas a partir do `app.json` |
 | `npm run typecheck` | Verificação de tipos (`tsc --noEmit`) |
 | `npm run lint` | Executa o ESLint |
-| `npm run assets` | Regera ícones, grão e ilustrações de poses (requer Python 3 + Pillow) |
+| `npm run assets` | Regera ícones e grão (requer Python 3 + Pillow) |
 
 ### Gerando o APK de release
 O `npx expo prebuild` assina a variante `release` com a debug keystore para permitir a instalação direta nos aparelhos:
@@ -109,7 +111,7 @@ JAVA_HOME=/usr/lib/jvm/java-21-openjdk ./gradlew :app:assembleRelease -PreactNat
 Caminho de saída: `android/app/build/outputs/apk/release/app-release.apk`.
 
 ### Build na nuvem
-O GitHub Actions executa TypeScript, ESLint e Expo Doctor. O [workflow de APK de teste](https://github.com/cognitivee/poseghost/actions/workflows/build-android.yml) gera um APK ARM64 independente; baixe o ZIP na seção Artifacts da execução bem-sucedida (disponível por sete dias). Builds de teste usam assinatura de debug e não são versões oficiais.
+O GitHub Actions executa TypeScript, ESLint e Expo Doctor. O [workflow de APK de teste](https://github.com/cognitivee/truegrain/actions/workflows/build-android.yml) gera um APK ARM64 independente; baixe o ZIP na seção Artifacts da execução bem-sucedida (disponível por sete dias). Builds de teste usam assinatura de debug e não são versões oficiais.
 
 ---
 
@@ -129,9 +131,8 @@ O projeto usa o VisionCamera v5, cuja API muda em relação aos tutoriais da v4:
 ### Permissões e limitações
 - **Permissões:** Usa `CAMERA` e `READ_MEDIA_IMAGES` (Android) / `NSCameraUsageDescription` e `NSPhotoLibrary*UsageDescription` (iOS). O microfone é omitido porque não há gravação de vídeo.
 - **Limitações:** Apenas foto (sem vídeo, RAW ou rajada); o HDR depende do hardware informar `supportsPhotoHDR`; o APK compila apenas para `arm64-v8a`; iOS está configurado, mas não testado em hardware físico.
-- **Verificação:** Testado em um Motorola Edge 60 (Android) na resolução 4096×3072 (`npm run typecheck`, `npm run lint`).
 
 ## Contribuição e licença
 
 Pull requests são bem-vindos — leia o [CONTRIBUTING.md](./CONTRIBUTING.md) antes de abrir um.  
-Licenciado sob **MIT**. Ícones e ilustrações de poses são gerados por `scripts/generate-assets.py`, sem assets de terceiros.
+Licenciado sob **MIT**. O script gera os ícones e o grão. As referências de pose são mantidas separadamente.

@@ -10,6 +10,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { Camera2Screen } from '@/screens/Camera2Screen';
 import { CameraScreen } from '@/screens/CameraScreen';
 import { CompareScreen } from '@/screens/CompareScreen';
 import { ImportScreen } from '@/screens/ImportScreen';
@@ -56,6 +57,11 @@ export default function App() {
             <Stack.Screen
               name="Camera"
               component={CameraScreen}
+              options={{ gestureEnabled: false }}
+            />
+            <Stack.Screen
+              name="Camera2"
+              component={Camera2Screen}
               options={{ gestureEnabled: false }}
             />
             <Stack.Screen name="Compare" component={CompareScreen} />
