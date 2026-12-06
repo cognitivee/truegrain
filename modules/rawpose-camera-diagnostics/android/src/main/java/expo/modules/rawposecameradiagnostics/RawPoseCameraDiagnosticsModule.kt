@@ -13,6 +13,7 @@ import android.os.SystemClock
 import android.util.Log
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
+import expo.modules.kotlin.Promise
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicInteger
@@ -25,6 +26,14 @@ class RawPoseCameraDiagnosticsModule : Module() {
 
   override fun definition() = ModuleDefinition {
     Name("RawPoseCameraDiagnostics")
+    View(Camera2PreviewView::class) {
+      Prop("cameraId") { view: Camera2PreviewView, id: String? -> view.setCameraId(id) }
+      Prop("active") { view: Camera2PreviewView, active: Boolean? -> view.setActive(active ?: false) }
+      Events("onState", "onError", "onFirstFrame")
+      OnViewDidUpdateProps { view -> view.update() }
+      OnViewDestroys { view -> view.destroy() }
+      AsyncFunction("captureAsync") { view: Camera2PreviewView, promise: Promise -> view.capture(promise) }
+    }
     OnCreate {
       appContext.reactContext?.getSharedPreferences("rawpose_scene_hdr", 0)?.edit()?.clear()?.apply()
     }

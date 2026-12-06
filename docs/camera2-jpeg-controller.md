@@ -1,6 +1,6 @@
 # Camera2 JPEG controller
 
-`Camera2JpegController` is an internal, single-use native controller in the Android diagnostic module. It is not registered with Expo and has no view or JavaScript API yet. It uses the exact supplied camera ID; it does not fall back to another camera.
+`Camera2JpegController` is an internal, single-use native controller in the Android diagnostic module. The experimental Expo view using it is described in [camera2-preview-view.md](camera2-preview-view.md). It uses the exact supplied camera ID; it does not fall back to another camera.
 
 Call `supportedSizes(context, id)` off the UI thread to obtain the sizes advertised for a `SurfaceTexture` preview and JPEG. The caller must configure the texture's buffer to the selected preview size and pass its valid `Surface`, that actual size, and a selected JPEG size to `open`. Individual advertised sizes do not guarantee that their combination will configure; failures are reported. The caller must already have runtime CAMERA permission, keep the app in the foreground, and retain the surface until `CLOSED`. The controller never releases the caller's surface.
 
@@ -10,4 +10,4 @@ Call `close()` when the foreground lifecycle or surface ends, including during o
 
 Camera state and image callbacks run on a dedicated serial HandlerThread; JPEG file writes run on a separate executor. Open/configuration and capture/save have 10-second watchdogs and close has a 5-second warning. Closing cancels pending capture callbacks; a file write already underway cannot be interrupted and may still leave a file after cancellation or timeout. The caller should clean up such destinations. No background capture, parallel sessions, RAW, HDR, zoom, frame-render verification, or automatic size fallback is implemented.
 
-Native compilation and device testing are deferred to the host/CI. Once the Android SDK and the project's Gradle environment are available, run the module's normal Android compile through the host project, for example `cd android && ./gradlew :rawpose-camera-diagnostics:compileDebugKotlin` (confirm the included module's Gradle project name first). Then integrate a lifecycle-owned native view and verify first TextureView updates, closure, error paths, and JPEG output on device.
+Native compilation and device testing are deferred to the host/CI. Once the Android SDK and the project's Gradle environment are available, run the module's normal Android compile through the host project, for example `cd android && ./gradlew :rawpose-camera-diagnostics:compileDebugKotlin` (confirm the included module's Gradle project name first). Verify the view's first TextureView updates, transform, closure, error paths, and JPEG output on device.
