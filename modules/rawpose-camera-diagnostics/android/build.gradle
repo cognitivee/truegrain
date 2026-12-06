@@ -3,6 +3,10 @@ plugins {
   id 'expo-module-gradle-plugin'
 }
 
+dependencies {
+  implementation "androidx.lifecycle:lifecycle-runtime:2.10.0"
+}
+
 group = 'expo.modules.rawposecameradiagnostics'
 version = '0.3.2'
 

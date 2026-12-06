@@ -14,8 +14,9 @@ import android.util.Size
 import android.view.Surface
 import android.view.TextureView
 import android.view.ViewGroup
-import com.facebook.react.bridge.LifecycleEventListener
-import com.facebook.react.common.LifecycleState
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
 import expo.modules.kotlin.AppContext
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.viewevent.EventDispatcher
@@ -25,7 +26,7 @@ import java.util.UUID
 import java.util.concurrent.Executors
 import kotlin.math.max
 
-class Camera2PreviewView(context: Context, appContext: AppContext) : ExpoView(context, appContext), LifecycleEventListener, TextureView.SurfaceTextureListener {
+class Camera2PreviewView(context: Context, appContext: AppContext) : ExpoView(context, appContext), TextureView.SurfaceTextureListener {
   override val shouldUseAndroidLayout = true
   private val onState by EventDispatcher()
   private val onError by EventDispatcher()
@@ -52,6 +53,11 @@ class Camera2PreviewView(context: Context, appContext: AppContext) : ExpoView(co
   private var pending: Promise? = null
   private var destroyed = false
   private var resumed = false
+  private var lifecycle: Lifecycle? = null
+  private val lifecycleObserver = LifecycleEventObserver { owner, _ ->
+    resumed = owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+    if (resumed) reconcile() else stop()
+  }
   private var transformedRotation: Int? = null
 
   init {
@@ -63,19 +69,22 @@ class Camera2PreviewView(context: Context, appContext: AppContext) : ExpoView(co
   fun update() { reconcile() }
   override fun onAttachedToWindow() {
     super.onAttachedToWindow()
-    appContext.reactContext?.addLifecycleEventListener(this)
-    resumed = appContext.reactContext?.lifecycleState == LifecycleState.RESUMED
+    lifecycle = (appContext.currentActivity as? LifecycleOwner)?.lifecycle
+    lifecycle?.addObserver(lifecycleObserver)
+    resumed = lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED) == true
     reconcile()
   }
   override fun onDetachedFromWindow() {
-    appContext.reactContext?.removeLifecycleEventListener(this)
+    lifecycle?.removeObserver(lifecycleObserver)
+    lifecycle = null
     resumed = false; stop()
     super.onDetachedFromWindow()
   }
-  fun destroy() { destroyed = true; stop(); executor.shutdown() }
-  override fun onHostResume() { resumed = true; reconcile() }
-  override fun onHostPause() { resumed = false; stop() }
-  override fun onHostDestroy() { resumed = false; stop() }
+  fun destroy() {
+    lifecycle?.removeObserver(lifecycleObserver)
+    lifecycle = null
+    resumed = false; destroyed = true; stop(); executor.shutdown()
+  }
   private fun wanted() = !destroyed && isAttachedToWindow && resumed && active && !cameraId.isNullOrBlank() && texture.isAvailable && BuildConfig.RAWPOSE_CAMERA2_EXPERIMENT && RawPoseCameraDiagnosticsModule.backend("") == "camera2"
   private fun reconcile() {
     if (active && !BuildConfig.RAWPOSE_CAMERA2_EXPERIMENT && !blocked) {
