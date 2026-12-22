@@ -7,6 +7,7 @@ group = 'expo.modules.rawposecameradiagnostics'
 version = '0.3.2'
 
 dependencies {
+  implementation "androidx.lifecycle:lifecycle-common:2.6.2"
   testImplementation "junit:junit:4.13.2"
 }
 
