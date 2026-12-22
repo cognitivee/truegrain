@@ -1,10 +1,10 @@
-# PoseGhost
+# RawPose
 
 [English](README.md) · [Español](README.es.md) · [中文](README.zh.md) · [Português](README.pt.md)
 
 Aplicativo de câmera offline que sobrepõe uma imagem de referência semitransparente à visualização ao vivo da câmera para alinhar poses e enquadramentos antes do disparo. Tudo roda localmente no aparelho: sem conta, sem nuvem e sem uploads.
 
-[**Baixar APK (versão mais recente, arm64)**](https://github.com/cognitivee/poseghost/releases/latest) · [Todas as versões](https://github.com/cognitivee/poseghost/releases)
+[**Baixar APK (versão mais recente, arm64)**](https://github.com/cognitivee/truegrain/releases/latest) · [Todas as versões](https://github.com/cognitivee/truegrain/releases)
 
 
 ## Capturas de tela
@@ -22,9 +22,9 @@ A biblioteca de referências acompanha as cores do sistema Android em aparelhos 
 ## Instalação e uso
 
 ### Instalar no Android
-1. Baixe o [APK](https://github.com/cognitivee/poseghost/releases/latest) no celular.
+1. Baixe o [APK](https://github.com/cognitivee/truegrain/releases/latest) no celular.
 2. Permita a instalação de fontes desconhecidas quando solicitado pelo navegador ou gerenciador de arquivos.
-3. Abra o **PoseGhost** e conceda acesso à câmera e às fotos.
+3. Abra o **RawPose** e conceda acesso à câmera e às fotos.
 
 **Requisitos:** Android 7.0+, CPU `arm64`. O tamanho do APK varia por versão (é necessário espaço adicional para instalar).
 
@@ -109,7 +109,7 @@ JAVA_HOME=/usr/lib/jvm/java-21-openjdk ./gradlew :app:assembleRelease -PreactNat
 Caminho de saída: `android/app/build/outputs/apk/release/app-release.apk`.
 
 ### Build na nuvem
-O GitHub Actions executa TypeScript, ESLint e Expo Doctor. O [workflow de APK de teste](https://github.com/cognitivee/poseghost/actions/workflows/build-android.yml) gera um APK ARM64 independente; baixe o ZIP na seção Artifacts da execução bem-sucedida (disponível por sete dias). Builds de teste usam assinatura de debug e não são versões oficiais.
+O GitHub Actions executa TypeScript, ESLint e Expo Doctor. O [workflow de APK de teste](https://github.com/cognitivee/truegrain/actions/workflows/build-android.yml) gera um APK ARM64 independente; baixe o ZIP na seção Artifacts da execução bem-sucedida (disponível por sete dias). Builds de teste usam assinatura de debug e não são versões oficiais.
 
 ---
 

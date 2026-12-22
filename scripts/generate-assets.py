@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate PoseGhost's bundled pose studies and app icons.
+"""Generate RawPose's bundled pose studies and app icons.
 
 Everything is drawn from scratch so the repository ships no third-party
 imagery and anybody can regenerate the assets with `npm run assets`.

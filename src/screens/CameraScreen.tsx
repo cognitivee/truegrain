@@ -254,7 +254,7 @@ export function CameraScreen({ route, navigation }: CameraScreenProps) {
           <View style={styles.permissionCard}>
             <Text style={styles.permissionTitle}>Camera access is off</Text>
             <Text style={styles.permissionBody}>
-              PoseGhost needs the camera to show the live preview behind your reference.
+              RawPose needs the camera to show the live preview behind your reference.
             </Text>
             <Pressable
               accessibilityRole="button"

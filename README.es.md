@@ -1,10 +1,10 @@
-# PoseGhost
+# RawPose
 
 [English](README.md) · [Español](README.es.md) · [中文](README.zh.md) · [Português](README.pt.md)
 
 Aplicación de cámara offline que superpone una imagen de referencia semitransparente sobre la vista previa en vivo para alinear poses y encuadres antes de tomar la foto. Todo funciona de forma local en el teléfono: sin cuentas, sin nube y sin subir archivos.
 
-[**Descargar APK (última versión, arm64)**](https://github.com/cognitivee/poseghost/releases/latest) · [Todas las versiones](https://github.com/cognitivee/poseghost/releases)
+[**Descargar APK (última versión, arm64)**](https://github.com/cognitivee/truegrain/releases/latest) · [Todas las versiones](https://github.com/cognitivee/truegrain/releases)
 
 
 ## Capturas
@@ -22,9 +22,9 @@ La biblioteca de referencias adopta los colores del sistema Android en dispositi
 ## Instalación y uso
 
 ### Instalar en Android
-1. Descarga el [APK](https://github.com/cognitivee/poseghost/releases/latest) desde tu teléfono.
+1. Descarga el [APK](https://github.com/cognitivee/truegrain/releases/latest) desde tu teléfono.
 2. Permite la instalación desde orígenes desconocidos cuando te lo pida el navegador o el gestor de archivos.
-3. Abre **PoseGhost** y concede permisos de cámara y almacenamiento.
+3. Abre **RawPose** y concede permisos de cámara y almacenamiento.
 
 **Requisitos:** Android 7.0+, CPU `arm64`. El tamaño del APK varía según la versión (se necesita espacio adicional para instalar).
 
@@ -109,7 +109,7 @@ JAVA_HOME=/usr/lib/jvm/java-21-openjdk ./gradlew :app:assembleRelease -PreactNat
 Ruta de salida: `android/app/build/outputs/apk/release/app-release.apk`.
 
 ### Compilación en la nube
-GitHub Actions ejecuta TypeScript, ESLint y Expo Doctor. El [workflow de APK de prueba](https://github.com/cognitivee/poseghost/actions/workflows/build-android.yml) genera un APK ARM64 independiente; descarga el ZIP desde Artifacts de la ejecución exitosa (disponible durante siete días). Los builds de prueba usan firma de debug y no son versiones oficiales.
+GitHub Actions ejecuta TypeScript, ESLint y Expo Doctor. El [workflow de APK de prueba](https://github.com/cognitivee/truegrain/actions/workflows/build-android.yml) genera un APK ARM64 independiente; descarga el ZIP desde Artifacts de la ejecución exitosa (disponible durante siete días). Los builds de prueba usan firma de debug y no son versiones oficiales.
 
 ---
 

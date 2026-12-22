@@ -1,10 +1,10 @@
-# PoseGhost
+# RawPose
 
 [English](README.md) · [Español](README.es.md) · [中文](README.zh.md) · [Português](README.pt.md)
 
 一款离线相机应用，可将半透明参考图叠加在实时取景画面上，方便在拍摄前对齐姿势与构图。所有处理均在本地完成，无需账号、不联网、不上传任何照片。
 
-[**下载 APK（最新版，arm64）**](https://github.com/cognitivee/poseghost/releases/latest) · [所有版本](https://github.com/cognitivee/poseghost/releases)
+[**下载 APK（最新版，arm64）**](https://github.com/cognitivee/truegrain/releases/latest) · [所有版本](https://github.com/cognitivee/truegrain/releases)
 
 
 ## 界面截图
@@ -22,9 +22,9 @@
 ## 安装与使用
 
 ### 安装到 Android
-1. 在手机上下载 [APK](https://github.com/cognitivee/poseghost/releases/latest)。
+1. 在手机上下载 [APK](https://github.com/cognitivee/truegrain/releases/latest)。
 2. 出现风险提示时，允许浏览器或文件管理器安装未知来源应用。
-3. 打开 **PoseGhost**，授予相机和存储权限。
+3. 打开 **RawPose**，授予相机和存储权限。
 
 **系统要求：** Android 7.0+，`arm64` 处理器；APK 大小因版本而异（安装需要额外空间）。.
 
@@ -109,7 +109,7 @@ JAVA_HOME=/usr/lib/jvm/java-21-openjdk ./gradlew :app:assembleRelease -PreactNat
 输出路径：`android/app/build/outputs/apk/release/app-release.apk`。
 
 ### 云端构建
-GitHub Actions 执行 TypeScript、ESLint 和 Expo Doctor 检查。[Android 测试 APK 工作流](https://github.com/cognitivee/poseghost/actions/workflows/build-android.yml) 生成独立的 ARM64 APK；可从成功运行的 Artifacts 区域下载 ZIP（保留七天）。测试构建使用 debug 签名，并非正式发布版本。
+GitHub Actions 执行 TypeScript、ESLint 和 Expo Doctor 检查。[Android 测试 APK 工作流](https://github.com/cognitivee/truegrain/actions/workflows/build-android.yml) 生成独立的 ARM64 APK；可从成功运行的 Artifacts 区域下载 ZIP（保留七天）。测试构建使用 debug 签名，并非正式发布版本。
 
 ---
 

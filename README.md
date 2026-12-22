@@ -1,10 +1,10 @@
-# PoseGhost
+# RawPose
 
 [English](README.md) · [Español](README.es.md) · [中文](README.zh.md) · [Português](README.pt.md)
 
 An offline camera app that overlays a translucent reference image on top of your live camera preview so you can align poses and framing before taking a shot. Everything runs locally on your device—no accounts, no cloud, and no uploads.
 
-[**Download APK (latest, arm64)**](https://github.com/cognitivee/poseghost/releases/latest) · [All releases](https://github.com/cognitivee/poseghost/releases)
+[**Download APK (latest, arm64)**](https://github.com/cognitivee/truegrain/releases/latest) · [All releases](https://github.com/cognitivee/truegrain/releases)
 
 
 ## Screenshots
@@ -22,9 +22,9 @@ The reference library follows Android system colors on supported devices; the ca
 ## Installation & Usage
 
 ### Install on Android
-1. Download the [APK](https://github.com/cognitivee/poseghost/releases/latest) on your phone.
+1. Download the [APK](https://github.com/cognitivee/truegrain/releases/latest) on your phone.
 2. Allow installation from unknown sources when prompted by your browser or file manager.
-3. Open **PoseGhost** and grant camera and storage permissions.
+3. Open **RawPose** and grant camera and storage permissions.
 
 **Requirements:** Android 7.0+, `arm64` CPU. APK size varies by release (additional installation space required).
 
@@ -109,7 +109,7 @@ JAVA_HOME=/usr/lib/jvm/java-21-openjdk ./gradlew :app:assembleRelease -PreactNat
 Output path: `android/app/build/outputs/apk/release/app-release.apk`.
 
 ### Cloud builds
-GitHub Actions runs TypeScript, ESLint and Expo Doctor. The [Android test APK workflow](https://github.com/cognitivee/poseghost/actions/workflows/build-android.yml) builds a standalone ARM64 APK; download the ZIP from the successful run's Artifacts section (available for seven days). Test builds use debug signing and are not official releases.
+GitHub Actions runs TypeScript, ESLint and Expo Doctor. The [Android test APK workflow](https://github.com/cognitivee/truegrain/actions/workflows/build-android.yml) builds a standalone ARM64 APK; download the ZIP from the successful run's Artifacts section (available for seven days). Test builds use debug signing and are not official releases.
 
 ---
 
