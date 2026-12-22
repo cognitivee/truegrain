@@ -12,6 +12,7 @@ import Animated, {
 
 import { overlay as overlayTokens } from '@/theme';
 import type { OverlayTransform } from '@/types/camera';
+import { normalizeReferenceOffset, referenceOffsetToPixels } from '@/utils/comparisonGeometry';
 
 const SPRING = { damping: 20, stiffness: 180, mass: 0.6 } as const;
 const FLIP_DURATION = 180;
@@ -49,6 +50,7 @@ export function GhostOverlay({
   minScale = overlayTokens.minScale,
   maxScale = overlayTokens.maxScale,
 }: GhostOverlayProps) {
+  // Keep placement relative to the preview when its layout changes with controls or insets.
   const translateX = useSharedValue(0);
   const translateY = useSharedValue(0);
   const scale = useSharedValue(1);
@@ -71,8 +73,8 @@ export function GhostOverlay({
 
   useAnimatedReaction(
     () => ({
-      translateX: translateX.value / Math.max(container.value.width, 1),
-      translateY: translateY.value / Math.max(container.value.height, 1),
+      translateX: translateX.value,
+      translateY: translateY.value,
       scale: scale.value,
       rotation: rotation.value,
     }),
@@ -109,10 +111,10 @@ export function GhostOverlay({
           panOriginY.value = translateY.value;
         })
         .onUpdate((event) => {
-          translateX.value = panOriginX.value + event.translationX;
-          translateY.value = panOriginY.value + event.translationY;
+          translateX.value = panOriginX.value + normalizeReferenceOffset(event.translationX, container.value.width);
+          translateY.value = panOriginY.value + normalizeReferenceOffset(event.translationY, container.value.height);
         }),
-    [locked, panOriginX, panOriginY, translateX, translateY],
+    [container, locked, panOriginX, panOriginY, translateX, translateY],
   );
 
   const pinch = useMemo(
@@ -123,8 +125,8 @@ export function GhostOverlay({
           scaleOrigin.value = scale.value;
           pinchStartX.value = translateX.value;
           pinchStartY.value = translateY.value;
-          pinchOriginX.value = event.focalX - container.value.width / 2;
-          pinchOriginY.value = event.focalY - container.value.height / 2;
+          pinchOriginX.value = normalizeReferenceOffset(event.focalX, container.value.width) - 0.5;
+          pinchOriginY.value = normalizeReferenceOffset(event.focalY, container.value.height) - 0.5;
         })
         .onUpdate((event) => {
           const nextScale = clamp(scaleOrigin.value * event.scale, minScale, maxScale);
@@ -172,8 +174,8 @@ export function GhostOverlay({
   const animatedStyle = useAnimatedStyle(() => ({
     opacity: opacity.value,
     transform: [
-      { translateX: translateX.value },
-      { translateY: translateY.value },
+      { translateX: referenceOffsetToPixels(translateX.value, container.value.width) },
+      { translateY: referenceOffsetToPixels(translateY.value, container.value.height) },
       { rotate: `${rotation.value}deg` },
       { scale: scale.value },
       { scaleX: mirror.value },

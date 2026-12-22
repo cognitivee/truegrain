@@ -93,7 +93,7 @@ export function ImportScreen({ navigation }: ImportScreenProps) {
     <SafeAreaView style={styles.screen}>
       <StatusBar style="light" hidden={false} />
       <ScrollView contentContainerStyle={styles.content}>
-        <Text accessibilityRole="header" style={styles.wordmark}>PoseGhost</Text>
+        <Text accessibilityRole="header" style={styles.wordmark}>RawPose</Text>
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ busy: isPicking, disabled: isPicking }}

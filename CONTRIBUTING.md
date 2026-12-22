@@ -1,4 +1,4 @@
-# Contributing to PoseGhost
+# Contributing to RawPose
 
 Thanks for taking a look. This project is small on purpose: a camera screen, an overlay and a comparison view. The goal is to keep it readable.
 
