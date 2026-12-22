@@ -30,7 +30,6 @@ class Camera2PreviewView(context: Context, appContext: AppContext) : ExpoView(co
   private val onState by EventDispatcher()
   private val onError by EventDispatcher()
   private val onFirstFrame by EventDispatcher()
-  private val onAspectRatio by EventDispatcher()
   private val main = Handler(Looper.getMainLooper())
   private val texture = TextureView(context)
   private val executor = Executors.newSingleThreadExecutor()
@@ -148,11 +147,6 @@ class Camera2PreviewView(context: Context, appContext: AppContext) : ExpoView(co
           previewSize = streams.preview
           sensor = streams.sensor
           front = streams.front
-          val degrees = displayDegrees()
-          val rotated = (sensor + degrees) % 180 != 0
-          val aspect = if (rotated) streams.jpeg.height.toDouble() / streams.jpeg.width
-            else streams.jpeg.width.toDouble() / streams.jpeg.height
-          onAspectRatio(payload(id, key) + ("aspectRatio" to aspect))
           transform()
           val output = Surface(currentTexture)
           surface = output

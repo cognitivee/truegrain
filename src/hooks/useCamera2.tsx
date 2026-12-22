@@ -111,7 +111,7 @@ export function useCamera2({
   const [previewKey, setPreviewKey] = useState<number>();
   const [stage, setStage] = useState<{ key: number; value: Camera2Evidence }>();
   const [streamError, setStreamError] = useState<{ key: number; message: string }>();
-  const [lastScene, setLastScene] = useState<{ key: number; value: boolean | null }>();
+  const [lastScene, setLastScene] = useState<{ cameraId: string; value: boolean | null }>();
   const [isCapturing, setCapturing] = useState(false);
   const capturing = useRef(false);
   const [settings, setSettings] = useState<{ key: number; values: typeof defaults }>();
@@ -281,7 +281,7 @@ export function useCamera2({
       : [],
     statusFor: (id: string) => evidence.get(id) ?? 'metadata',
     hdrSupported: device?.sceneHdr === true,
-    sessionHdrEnabled: lastScene?.key === key ? lastScene.value : null,
+    sessionHdrEnabled: lastScene && lastScene.cameraId === device?.id ? lastScene.value : null,
     zoomBounds: bounds,
     readZoom: () => controls.zoom,
     setZoom: (value: number) => {
@@ -314,7 +314,7 @@ export function useCamera2({
           hdr && flash === 'off' && !controls.torch && !controls.aeLocked,
         );
         record('jpeg');
-        setLastScene({ key, value: output.sceneApplied });
+        if (device) setLastScene({ cameraId: device.id, value: output.sceneApplied });
         return output;
       } catch (error) {
         if (

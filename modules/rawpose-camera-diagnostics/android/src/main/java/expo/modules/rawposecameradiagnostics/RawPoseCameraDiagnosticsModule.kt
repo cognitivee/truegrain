@@ -44,7 +44,7 @@ class RawPoseCameraDiagnosticsModule : Module() {
       Prop("requestKey") { view: Camera2PreviewView, key: Int -> view.setRequestKey(key) }
       Prop("jpegWidth") { view: Camera2PreviewView, width: Int -> view.setJpegWidth(width) }
       Prop("jpegHeight") { view: Camera2PreviewView, height: Int -> view.setJpegHeight(height) }
-      Events("onState", "onError", "onFirstFrame", "onAspectRatio")
+      Events("onState", "onError", "onFirstFrame")
       OnViewDidUpdateProps { view -> view.update() }
       OnViewDestroys { view -> view.destroy() }
       AsyncFunction("captureAsync") { view: Camera2PreviewView, flash: String, hdr: Boolean, promise: Promise ->

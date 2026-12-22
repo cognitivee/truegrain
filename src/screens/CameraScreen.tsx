@@ -32,6 +32,7 @@ import { useCameraDiagnostics } from '@/hooks/useCameraDiagnostics';
 import { useProCamera } from '@/hooks/useProCamera';
 import { colors, overlay as overlayTokens, spacing, typography } from '@/theme';
 import type { CameraFacing, FlashMode, OverlayTransform } from '@/types/camera';
+import type { PhotoEngine } from '@/types/cameraEngine';
 import type { ComparisonCapture } from '@/types/media';
 import type { RootStackParamList } from '@/types/navigation';
 import { camera2LensLabel } from '@/utils/camera2Inventory';
@@ -103,7 +104,7 @@ export function CameraScreen({ route, navigation }: CameraScreenProps) {
   });
   const usingCamera2 = engine === 'camera2';
   const selectedCamera = usingCamera2 ? camera2.device : vision.device;
-  const camera = usingCamera2 ? camera2 : vision;
+  const camera: PhotoEngine = usingCamera2 ? camera2 : vision;
 
   const [referenceViewport, setReferenceViewport] = useState({ width: 0, height: 0 });
   const zoomOrigin = useSharedValue(1);
@@ -303,7 +304,7 @@ export function CameraScreen({ route, navigation }: CameraScreenProps) {
     .onEnd((event, success) => {
       if (success) camera2.focus(event.x, event.y);
     });
-  const previewGestures = Gesture.Simultaneous(zoomGesture, focusGesture);
+  const previewGestures = Gesture.Exclusive(zoomGesture, focusGesture);
 
   const noCamera = !usingCamera2 && !vision.device && discoveryTimedOut;
   const lensOptions = usingCamera2
