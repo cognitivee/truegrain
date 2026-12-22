@@ -3,69 +3,57 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { IconButton } from '@/components/IconButton';
 import { colors, control, spacing, typography } from '@/theme';
+import type { photoHdrStatus } from '@/utils/photoHdr';
 
 interface TopToolbarProps {
   onBack: () => void;
   gridEnabled: boolean;
   onToggleGrid: () => void;
-  hdrEnabled: boolean;
-  hdrRequested: boolean;
-  hdrPending: boolean;
-  hdrSupported: boolean;
+  hdr: ReturnType<typeof photoHdrStatus>;
+  hdrLocked: boolean;
   onToggleHdr: () => void;
   onNativeCamera: () => void;
   nativeCameraBusy: boolean;
+  nativeCameraDisabled: boolean;
 }
 
 export function TopToolbar({
   onBack,
   gridEnabled,
   onToggleGrid,
-  hdrEnabled,
-  hdrRequested,
-  hdrPending,
-  hdrSupported,
+  hdr,
+  hdrLocked,
   onToggleHdr,
   onNativeCamera,
   nativeCameraBusy,
+  nativeCameraDisabled,
 }: TopToolbarProps) {
-  const hdrActive = hdrEnabled && hdrSupported;
-  let hdrStatus = 'Off';
-  if (!hdrSupported) hdrStatus = 'N/A';
-  else if (hdrPending) hdrStatus = 'Applying…';
-  else if (hdrActive) hdrStatus = 'On';
-  else if (hdrRequested) hdrStatus = 'Inactive';
+  const active = hdr.status === 'Configured';
+  const pending = hdr.status === 'Applying…';
 
   return (
     <View style={styles.container}>
       <IconButton Icon={CaretLeft} label="Close camera" onPress={onBack} />
 
       <View style={styles.group}>
-        <Pressable
-          onPress={onToggleHdr}
-          disabled={!hdrSupported}
-          accessibilityRole="switch"
-          accessibilityLabel={
-            !hdrSupported
-              ? 'Hardware HDR is unavailable'
-              : hdrPending
-                ? 'Hardware HDR status pending'
-                : hdrActive
-                  ? 'Hardware HDR is active'
-                  : hdrRequested
-                    ? 'Hardware HDR was requested but is not active'
-                    : 'Hardware HDR is off'
-          }
-          accessibilityState={{
-            checked: hdrActive,
-            disabled: !hdrSupported,
-            busy: hdrPending,
-          }}
-          style={({ pressed }) => [styles.hdr, pressed && styles.pressed]}
-        >
-          <Text style={[styles.hdrLabel, !hdrSupported && styles.unavailable, hdrActive && styles.active]}>HDR</Text>
-          <Text style={[styles.hdrStatus, hdrPending && styles.active]}>{hdrStatus}</Text>
-        </Pressable>
+        {hdr.canToggle ? (
+          <Pressable
+            onPress={onToggleHdr}
+            disabled={hdrLocked}
+            accessibilityRole="switch"
+            accessibilityLabel={`${hdr.label}, ${hdr.status}`}
+            accessibilityState={{ checked: active, disabled: hdrLocked, busy: pending }}
+            style={({ pressed }) => [styles.hdr, pressed && styles.pressed]}
+          >
+            <Text style={[styles.hdrLabel, active && styles.active]}>{hdr.label}</Text>
+            <Text style={[styles.hdrStatus, pending && styles.active]}>{hdr.status}</Text>
+          </Pressable>
+        ) : (
+          <View style={styles.hdr} accessible accessibilityLabel={`${hdr.label}, ${hdr.status}`}>
+            <Text style={styles.hdrLabel}>{hdr.label}</Text>
+            <Text style={styles.hdrStatus}>{hdr.status}</Text>
+          </View>
+        )}
 
         <IconButton
           Icon={GridNine}
@@ -79,6 +67,7 @@ export function TopToolbar({
           label="Use the native camera"
           onPress={onNativeCamera}
           busy={nativeCameraBusy}
+          disabled={nativeCameraDisabled}
         />
       </View>
     </View>
@@ -95,16 +84,15 @@ const styles = StyleSheet.create({
   group: { flexDirection: 'row', alignItems: 'center' },
   hdr: {
     minHeight: control.toolbarButton,
-    minWidth: 108,
-    flexDirection: 'row',
+    minWidth: 100,
+    maxWidth: 172,
+    flexShrink: 1,
     gap: spacing.xxs,
     paddingHorizontal: spacing.xs,
-    alignItems: 'center',
-    justifyContent: 'flex-start',
+    justifyContent: 'center',
   },
   pressed: { backgroundColor: colors.surfaceElevated },
   hdrLabel: { ...typography.label, color: colors.textPrimary },
   hdrStatus: { ...typography.caption, color: colors.textMuted },
-  unavailable: { color: colors.textMuted },
   active: { color: colors.accent },
 });

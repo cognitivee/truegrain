@@ -18,6 +18,9 @@ import type { FlashMode } from '@/types/camera';
 interface CameraControlsProps {
   opacity: SharedValue<number>;
   flash: FlashMode;
+  flashSupported: boolean;
+  canFlip: boolean;
+  switchingDisabled: boolean;
   locked: boolean;
   mirrored: boolean;
   isCapturing: boolean;
@@ -33,6 +36,9 @@ interface CameraControlsProps {
 export function CameraControls({
   opacity,
   flash,
+  flashSupported,
+  canFlip,
+  switchingDisabled,
   locked,
   mirrored,
   isCapturing,
@@ -76,13 +82,13 @@ export function CameraControls({
 
       <View style={styles.shutterRow}>
         <View style={styles.side}>
-          <IconButton
+          {flashSupported ? <IconButton
             Icon={flash === 'off' ? LightningSlash : Lightning}
             label={`Flash ${flash}`}
             caption={`Flash ${flash}`}
             onPress={onCycleFlash}
             active={flash !== 'off'}
-          />
+          /> : null}
         </View>
         <Pressable
           onPress={onShutter}
@@ -99,7 +105,7 @@ export function CameraControls({
           )}
         </Pressable>
         <View style={styles.side}>
-          <IconButton Icon={ArrowsClockwise} label="Switch camera" caption="Flip camera" onPress={onFlipCamera} />
+          {canFlip ? <IconButton Icon={ArrowsClockwise} label="Switch camera" caption="Flip camera" onPress={onFlipCamera} disabled={switchingDisabled} /> : null}
         </View>
       </View>
     </View>

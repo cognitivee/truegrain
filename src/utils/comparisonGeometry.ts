@@ -24,3 +24,13 @@ export function projectReference(
     translateY: transform.translateY * height,
   };
 }
+
+export function snapshotReference(transform: OverlayTransform, mirrored: boolean, viewport?: Size) {
+  return {
+    referenceTransform: { ...transform },
+    referenceMirrored: mirrored,
+    referenceViewport: viewport && viewport.width > 0 && viewport.height > 0
+      ? { ...viewport }
+      : undefined,
+  };
+}
