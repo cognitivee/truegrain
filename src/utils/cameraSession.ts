@@ -69,3 +69,29 @@ export async function releaseCameraSession(session: {
     session.dispose();
   }
 }
+export function createCameraOwnership() {
+  const run = createCameraQueue();
+  type Owner = { close: () => Promise<void> };
+  let current: Owner | undefined;
+
+  // acquire/release run inside the same queue as backend operations.
+  async function release(owner: Owner) {
+    if (current !== owner) return;
+    await owner.close();
+    current = undefined;
+  }
+
+  return {
+    run,
+    async acquire(close: Owner['close']) {
+      if (current) await release(current);
+      const owner = { close };
+      current = owner;
+      return () => release(owner);
+    },
+  };
+}
+
+const ownership = createCameraOwnership();
+export const runCameraOperation = ownership.run;
+export const acquireCameraEngine = ownership.acquire;
