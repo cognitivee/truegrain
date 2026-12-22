@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0 — Candidato Camera2
+
+- Camera2 optativo en el HUD principal, con VisionCamera por defecto. Se espera la confirmación de cierre al cambiar de motor.
+- Inventario Camera2 público y escaneo adicional bajo demanda; evidencias separadas para apertura, preview y JPEG.
+- Controles Camera2 según capacidades, tamaños JPEG seleccionables y solicitud independiente de Scene HDR para el disparo.
+- Matriz de QA por topología, documentación de las pruebas físicas históricas del Edge 60 y metadatos de procedencia en el APK de CI.
+
 ## 0.2.1 — Candidato de estabilización
 
 - RawPose es el nombre visible de la app. Se conservan los identificadores de la versión pública 0.2.0.

@@ -2,7 +2,7 @@
   "expo": {
     "name": "RawPose",
     "slug": "rawpose",
-    "version": "0.2.1",
+    "version": "0.3.0",
     "scheme": "poseghost",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
@@ -20,7 +20,7 @@
     },
     "android": {
       "package": "com.poseghost.app",
-      "versionCode": 3,
+      "versionCode": 4,
       "permissions": [
         "android.permission.CAMERA"
       ],

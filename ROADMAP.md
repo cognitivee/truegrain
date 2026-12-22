@@ -2,6 +2,9 @@
 
 ## Prioridad inmediata
 
+- Validar el candidato 0.3.0 con la [matriz Camera2](docs/CAMERA2_VALIDATION.md) y correlacionar el APK histórico del Edge 60 con su build cuando esté disponible.
+- Medir el cambio entre motores con incertidumbre de cierre, y verificar JPEG, geometría, controles y comportamiento de HDR en dispositivos físicos.
+
 - Validar en hardware el Edge 60 y al menos dos configuraciones adicionales: cámara lógica con zoom por debajo de 1× y varias entradas traseras independientes.
 - Medir tiempos y recuperación por dispositivo, orientación, retorno de segundo plano, consistencia de encuadre entre visor y captura, y exportación de JPEG en la galería.
 - Validar por separado en iOS la ruta de cámara y comparación sobre hardware.

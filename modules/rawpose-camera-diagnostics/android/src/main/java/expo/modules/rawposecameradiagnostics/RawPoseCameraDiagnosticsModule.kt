@@ -1,6 +1,8 @@
 package expo.modules.rawposecameradiagnostics
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.graphics.ImageFormat
 import android.graphics.SurfaceTexture
 import android.hardware.camera2.CameraCharacteristics as C
@@ -10,17 +12,52 @@ import android.hardware.camera2.CaptureRequest
 import android.os.Build
 import android.util.Log
 import android.util.Size
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import expo.modules.kotlin.Promise
+import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Inventory only. VisionCamera/CameraX owns every live camera session. */
+/** Read-only diagnostics and the optional Camera2 view. */
 class RawPoseCameraDiagnosticsModule : Module() {
   private val tag = "RawPoseCamera"
 
   override fun definition() = ModuleDefinition {
     Name("RawPoseCameraDiagnostics")
+    AsyncFunction("discoverCamera2Async") { additional: Boolean, refresh: Boolean ->
+      val context = requireNotNull(appContext.reactContext)
+      check(context.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
+      if (additional && refresh) check(
+        (appContext.currentActivity as? LifecycleOwner)?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED) == true
+      ) { "Camera discovery requires a resumed activity" }
+      Camera2Inventory.find(cameraManager(), additional, refresh)
+    }
+    AsyncFunction("setCamera2EnabledAsync") { enabled: Boolean, previousInput: String?, promise: Promise ->
+      Camera2Access.setEnabled(cameraManager(), enabled, previousInput, promise)
+    }.runOnQueue(Queues.MAIN)
+    View(Camera2PreviewView::class) {
+      Prop("cameraId") { view: Camera2PreviewView, id: String? -> view.setCameraId(id) }
+      Prop("active") { view: Camera2PreviewView, active: Boolean? -> view.setActive(active ?: false) }
+      Prop("requestKey") { view: Camera2PreviewView, key: Int -> view.setRequestKey(key) }
+      Prop("jpegWidth") { view: Camera2PreviewView, width: Int -> view.setJpegWidth(width) }
+      Prop("jpegHeight") { view: Camera2PreviewView, height: Int -> view.setJpegHeight(height) }
+      Events("onState", "onError", "onFirstFrame")
+      OnViewDidUpdateProps { view -> view.update() }
+      OnViewDestroys { view -> view.destroy() }
+      AsyncFunction("captureAsync") { view: Camera2PreviewView, flash: String, hdr: Boolean, promise: Promise ->
+        view.capture(flash, hdr, promise)
+      }
+      AsyncFunction("focusAsync") { view: Camera2PreviewView, x: Double, y: Double ->
+        view.focus(x, y)
+      }
+      AsyncFunction("controlsAsync") { view: Camera2PreviewView, zoom: Double, exposure: Int, torch: Boolean, aeLocked: Boolean, afLocked: Boolean ->
+        view.controls(zoom, exposure, torch, aeLocked, afLocked)
+      }
+    }
+
     AsyncFunction("getModesAsync") {
       val manager = cameraManager()
       manager.cameraIdList.mapNotNull { id ->

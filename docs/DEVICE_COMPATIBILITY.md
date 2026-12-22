@@ -16,3 +16,7 @@ El informe físico anterior describió `0` trasera, `1` frontal, zoom `[1.0, 10.
 ## Interpretación del informe Camera2
 
 Los valores de posición son `0` (frontal), `1` (trasera) y `2` (externa). El nivel de hardware se codifica como `0` (LIMITED), `1` (FULL), `2` (LEGACY), `3` (LEVEL_3) y `4` (EXTERNAL). Los formatos se informan como valores de `ImageFormat`. Por ejemplo, JPEG es `256`, RAW_SENSOR es `32` y JPEG_R es `4101`. Un valor `null` indica una propiedad no disponible o una consulta fallida. Un ID presente como miembro físico únicamente se marca `public: false`. Los IDs de formato y tamaños describen capacidades declaradas, mientras que el evento de primer cuadro indica que una sesión concreta llegó a mostrar imagen.
+
+## Resultado adicional y criterio de promoción
+
+El propietario del Edge 60 informó apertura, preview, JPEG y reapertura en IDs 0, 1, 2, 3 y 4 con un APK experimental 0.5.0. Los tres últimos no aparecían en el inventario público usual. La tabla anterior describe la ruta pública y el PR #9. El candidato 0.3.0 añade la exploración bajo demanda en Android y conserva VisionCamera como predeterminado. La prueba 0.5.0 queda registrada por separado. [Origen y matriz por fabricante](CAMERA2_VALIDATION.md)

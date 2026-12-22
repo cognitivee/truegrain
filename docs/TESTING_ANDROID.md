@@ -59,3 +59,17 @@ Desde la pantalla de cámara, reproduce el problema y pulsa **Diagnostics**. A c
 ```
 
 El informe exporta un evento `device`, eventos `camera` y `resolutions`, los eventos de sesión retenidos y un marcador `export-complete`. Si se hacen varias exportaciones, usa el bloque que va desde el último evento `device` al marcador final. Comparte ese archivo junto a los pasos de reproducción. La validación local de esta rama usa fixtures y pruebas JVM. El entorno Cloud no tiene un teléfono conectado ni aceleración KVM.
+
+## Candidato Camera2 0.3.0
+
+Extrae el artefacto standalone del PR de Camera2. `BUILD_INFO.txt` identifica la ejecución, el commit de la rama y el checkout de CI. `SHA256SUMS` identifica el archivo resultante. El candidato usa `com.poseghost.app`, mientras que los APK Camera2 experimentales históricos usaban `com.rawpose.app`.
+
+Abre una referencia, pulsa **Try Camera2** y comprueba primero una cámara pública. En **Camera2 options**, **Scan additional inputs** abre el inventario experimental. Selecciona individualmente un candidato para verificar preview y JPEG. **Use VisionCamera** vuelve al motor predeterminado. Prueba orientación y guardado en galería por separado de la captura en caché.
+
+Para recuperar metadatos de ambos motores, usa el comando de [la matriz Camera2](CAMERA2_VALIDATION.md) después de reproducir. Para identificar un APK histórico, desde PowerShell:
+
+```powershell
+$aapt = Join-Path $env:ANDROID_HOME 'build-tools\37.0.0\aapt.exe'
+& $aapt dump badging '.\experimental.apk' | Select-String '^package:'
+Get-FileHash '.\experimental.apk' -Algorithm SHA256
+```

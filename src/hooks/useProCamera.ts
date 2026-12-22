@@ -27,7 +27,9 @@ import {
   selectResolution,
 } from '@/utils/cameraLenses';
 import {
-  createCameraQueue,
+  acquireCameraEngine,
+  runCameraOperation,
+  rememberVisionInput,
   createSessionToken,
   initialSession,
   releaseCameraSession,
@@ -36,7 +38,6 @@ import {
 } from '@/utils/cameraSession';
 
 const STARTUP_TIMEOUT_MS = 8000;
-const runCameraOperation = createCameraQueue();
 let attemptSequence = 0;
 
 interface CameraOptions {
@@ -106,6 +107,7 @@ export function useProCamera({ facing, rearId, isActive, hdrEnabled }: CameraOpt
     let negotiatedHdr: boolean | null = null;
     let timeout: ReturnType<typeof setTimeout> | undefined;
     let closing: Promise<void> | undefined;
+    let releaseOwner: (() => Promise<void>) | undefined;
     let reachedStreaming = false;
     const logged = new Set<CameraDiagnosticEvent['event']>();
 
@@ -132,8 +134,7 @@ export function useProCamera({ facing, rearId, isActive, hdrEnabled }: CameraOpt
         photoOutputRef.current = null;
       }
       closing ??= runCameraOperation(async () => {
-        listeners.forEach((listener) => listener.remove());
-        if (session) await releaseCameraSession(session);
+        await releaseOwner?.();
       }).catch((error: unknown) => {
         log('teardown-error', cameraErrorReason(error));
         throw error;
@@ -188,6 +189,14 @@ export function useProCamera({ facing, rearId, isActive, hdrEnabled }: CameraOpt
 
     const setup = runCameraOperation(async () => {
       if (!token.isCurrent()) return;
+      releaseOwner = await acquireCameraEngine(async () => {
+        token.invalidate();
+        clearTimeout(timeout);
+        listeners.forEach((listener) => listener.remove());
+        listeners = [];
+        if (session) await releaseCameraSession(session);
+      });
+      if (!token.isCurrent()) return;
       startedAt = performance.now();
       log('attempt');
       previewOutput = VisionCamera.createPreviewOutput();
@@ -213,6 +222,7 @@ export function useProCamera({ facing, rearId, isActive, hdrEnabled }: CameraOpt
         session.addOnStoppedListener(() => update('closed')),
         session.addOnErrorListener((error) => fail('error', error)),
       ];
+      if (Platform.OS === 'android') rememberVisionInput(device.id);
       [controller] = await session.configure([
         {
           input: device,

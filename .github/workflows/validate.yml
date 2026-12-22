@@ -2,7 +2,7 @@ name: Validate
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, integration/rawpose-stabilization]
   push:
     branches: [main]
   workflow_dispatch:

@@ -21,17 +21,21 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { callback } from 'react-native-nitro-modules';
 import { NativePreviewView } from 'react-native-vision-camera';
 
+import { Camera2Options } from '@/components/Camera2Options';
 import { CameraControls } from '@/components/CameraControls';
 import { GhostOverlay } from '@/components/GhostOverlay';
 import { GridOverlay } from '@/components/GridOverlay';
 import { LensSelector } from '@/components/LensSelector';
 import { TopToolbar } from '@/components/TopToolbar';
+import { useCamera2 } from '@/hooks/useCamera2';
 import { useCameraDiagnostics } from '@/hooks/useCameraDiagnostics';
 import { useProCamera } from '@/hooks/useProCamera';
 import { colors, overlay as overlayTokens, spacing, typography } from '@/theme';
 import type { CameraFacing, FlashMode, OverlayTransform } from '@/types/camera';
+import type { PhotoEngine } from '@/types/cameraEngine';
 import type { ComparisonCapture } from '@/types/media';
 import type { RootStackParamList } from '@/types/navigation';
+import { camera2LensLabel } from '@/utils/camera2Inventory';
 import { photoHdrStatus } from '@/utils/photoHdr';
 import { snapshotReference } from '@/utils/comparisonGeometry';
 
@@ -44,6 +48,8 @@ function subscribeToAppState(notify: () => void) {
 
 const isAppInForeground = () => AppState.currentState === 'active';
 
+type Engine = 'vision' | 'camera2';
+
 const FLASH_ORDER: readonly FlashMode[] = ['off', 'auto', 'on'];
 
 export function CameraScreen({ route, navigation }: CameraScreenProps) {
@@ -53,9 +59,14 @@ export function CameraScreen({ route, navigation }: CameraScreenProps) {
   const isForeground = useSyncExternalStore(subscribeToAppState, isAppInForeground);
 
   const [facing, setFacing] = useState<CameraFacing>('back');
-  const [rearId, setRearId] = useState<string>();
+  const [engine, setEngine] = useState<Engine>('vision');
+  const [optionsVisible, setOptionsVisible] = useState(false);
+  const [visionRearId, setVisionRearId] = useState<string>();
+  const [camera2Ids, setCamera2Ids] = useState<Partial<Record<CameraFacing, string>>>({});
+  const [engineMessage, setEngineMessage] = useState<string>();
   const [flash, setFlash] = useState<FlashMode>('off');
-  const [hdrEnabled, setHdrEnabled] = useState(false);
+  const [requestedHdr, setRequestedHdr] = useState({ vision: false, camera2: false });
+  const hdrEnabled = requestedHdr[engine];
   const [gridEnabled, setGridEnabled] = useState(true);
   const [locked, setLocked] = useState(false);
   const [mirrored, setMirrored] = useState(false);
@@ -71,37 +82,84 @@ export function CameraScreen({ route, navigation }: CameraScreenProps) {
     scale: 1,
     rotation: 0,
   });
-  const camera = useProCamera({
+  const live = isFocused && isForeground && !nativeCameraBusy;
+  const vision = useProCamera({
     facing,
-    rearId,
-    hdrEnabled,
-    isActive: isFocused && isForeground && !nativeCameraBusy,
+    rearId: visionRearId,
+    hdrEnabled: requestedHdr.vision,
+    isActive: live && engine === 'vision',
   });
+  const onCamera2Failure = useCallback((message: string) => {
+    setEngineMessage(`${message}. Switching to VisionCamera.`);
+    setOptionsVisible(false);
+    setFlash('off');
+    setEngine('vision');
+  }, []);
+  const camera2 = useCamera2({
+    facing,
+    preferredId: camera2Ids[facing],
+    hdr: requestedHdr.camera2,
+    active: live && vision.hasPermission && engine === 'camera2',
+    onFailure: onCamera2Failure,
+  });
+  const usingCamera2 = engine === 'camera2';
+  const selectedCamera = usingCamera2 ? camera2.device : vision.device;
+  const camera: PhotoEngine = usingCamera2 ? camera2 : vision;
 
   const [referenceViewport, setReferenceViewport] = useState({ width: 0, height: 0 });
-
   const zoomOrigin = useSharedValue(1);
-  const { canRequestPermission, hasPermission, requestPermission } = camera;
+  const { canRequestPermission, hasPermission, requestPermission } = vision;
 
   const diagnostics = useCameraDiagnostics(hasPermission);
-  const hdr = photoHdrStatus(
-    camera.hdrSupported, hdrEnabled, camera.sessionHdrEnabled,
-    Platform.OS === 'android',
-    diagnostics.modes.find(({ id }) => id === camera.device?.id),
-  );
+  const camera2HdrBlocked = flash !== 'off' || camera2.controls.torch || camera2.controls.aeLocked;
+  const hdr =
+    usingCamera2 && camera2.hdrSupported
+      ? {
+          label: 'Scene HDR',
+          status: !hdrEnabled
+            ? 'Off'
+            : camera2HdrBlocked
+              ? 'Requires automatic AE and flash off'
+              : camera2.sessionHdrEnabled === true
+                ? 'Last request confirmed'
+                : camera2.sessionHdrEnabled === false
+                  ? 'Last request declined'
+                  : 'On next shot',
+          canToggle: true,
+        }
+      : photoHdrStatus(
+          !usingCamera2 && camera.hdrSupported,
+          hdrEnabled,
+          camera.sessionHdrEnabled,
+          Platform.OS === 'android',
+          diagnostics.modes.find(({ id }) => id === selectedCamera?.id) ??
+            (usingCamera2 && camera2.device
+              ? {
+                  sceneHdr: camera2.device.sceneHdr,
+                  extensionHdr: null,
+                  jpegR: camera2.device.jpegR,
+                }
+              : undefined),
+        );
   const controlsBusy = camera.isCapturing || nativeCameraBusy;
-
   useEffect(() => {
     if (isFocused && isForeground && !nativeCameraBusy && !hasPermission && canRequestPermission) {
       void requestPermission();
     }
-  }, [canRequestPermission, hasPermission, isFocused, isForeground, nativeCameraBusy, requestPermission]);
+  }, [
+    canRequestPermission,
+    hasPermission,
+    isFocused,
+    isForeground,
+    nativeCameraBusy,
+    requestPermission,
+  ]);
 
   useEffect(() => {
-    if (!isFocused || !hasPermission || camera.device) return;
+    if (!isFocused || !hasPermission || usingCamera2 || vision.device) return;
     const timer = setTimeout(() => setDiscoveryTimedOut(true), 8000);
     return () => clearTimeout(timer);
-  }, [camera.device, hasPermission, isFocused]);
+  }, [vision.device, hasPermission, isFocused, usingCamera2]);
 
   const handleCapture = useCallback(async () => {
     if (takingPhoto.current || !camera.isReady) return;
@@ -114,7 +172,10 @@ export function CameraScreen({ route, navigation }: CameraScreenProps) {
       void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
       navigation.navigate('Compare', { reference, capture });
     } catch (cause) {
-      Alert.alert('Shot failed', cause instanceof Error ? cause.message : 'The camera did not return a photo.');
+      Alert.alert(
+        'Shot failed',
+        cause instanceof Error ? cause.message : 'The camera did not return a photo.',
+      );
     } finally {
       takingPhoto.current = false;
     }
@@ -144,8 +205,12 @@ export function CameraScreen({ route, navigation }: CameraScreenProps) {
       navigation.navigate('Compare', {
         reference,
         capture: {
-          uri: asset.uri, width: asset.width, height: asset.height,
-          capturedAt: Date.now(), mirrored: false, ...placement,
+          uri: asset.uri,
+          width: asset.width,
+          height: asset.height,
+          capturedAt: Date.now(),
+          mirrored: false,
+          ...placement,
         },
       });
     } catch (cause) {
@@ -168,12 +233,34 @@ export function CameraScreen({ route, navigation }: CameraScreenProps) {
     }
   };
 
-  const handleCycleFlash = useCallback(() => {
-    setFlash((current) => {
-      const index = FLASH_ORDER.indexOf(current);
-      return FLASH_ORDER[(index + 1) % FLASH_ORDER.length] ?? 'off';
-    });
-  }, []);
+  const flashOptions = usingCamera2
+    ? FLASH_ORDER.filter(
+        (mode) =>
+          mode === 'off' ||
+          (mode === 'auto' ? camera2.device?.autoFlash : camera2.device?.hasFlash),
+      )
+    : FLASH_ORDER;
+  const flashSupported = usingCamera2 ? flashOptions.length > 1 : vision.device?.hasFlash === true;
+  const handleCycleFlash = () => {
+    setFlash(
+      (current) => flashOptions[(flashOptions.indexOf(current) + 1) % flashOptions.length] ?? 'off',
+    );
+  };
+
+  const toggleEngine = () => {
+    if (takingPhoto.current || !live || !hasPermission) return;
+    setEngineMessage(undefined);
+    setFlash('off');
+    setEngine(usingCamera2 ? 'vision' : 'camera2');
+  };
+
+  const discoverCamera2 = async (additional: boolean) => {
+    try {
+      await camera2.discover(additional, true);
+    } catch {
+      Alert.alert('Camera discovery unavailable', 'Keep RawPose in the foreground and try again.');
+    }
+  };
 
   const handleToggleLock = useCallback(() => {
     void Haptics.selectionAsync();
@@ -187,7 +274,7 @@ export function CameraScreen({ route, navigation }: CameraScreenProps) {
   const handleFlipCamera = useCallback(() => {
     if (takingPhoto.current) return;
     camera.retryCamera();
-    setFacing((current) => current === 'back' ? 'front' : 'back');
+    setFacing((current) => (current === 'back' ? 'front' : 'back'));
   }, [camera]);
 
   const handleResetOverlay = useCallback(() => {
@@ -199,14 +286,39 @@ export function CameraScreen({ route, navigation }: CameraScreenProps) {
   const zoomGesture = Gesture.Pinch()
     .runOnJS(true)
     .enabled(locked && zoomAvailable && camera.isReady && !controlsBusy)
-    .onStart(() => { zoomOrigin.value = camera.readZoom(); })
+    .onStart(() => {
+      zoomOrigin.value = camera.readZoom();
+    })
     .onUpdate((event) => camera.setZoom(zoomOrigin.value * event.scale));
 
-  const noCamera = !camera.device && discoveryTimedOut;
-  const lensOptions = camera.lenses.rear.map((device, index) => {
-    const label = `Rear ${index + 1}${device.isVirtualDevice ? ' auto' : ''}`;
-    return { id: device.id, label };
-  });
+  const focusGesture = Gesture.Tap()
+    .runOnJS(true)
+    .enabled(
+      usingCamera2 &&
+        locked &&
+        camera2.isReady &&
+        camera2.device?.tapFocus === true &&
+        !camera2.controls.afLocked &&
+        !controlsBusy,
+    )
+    .onEnd((event, success) => {
+      if (success) camera2.focus(event.x, event.y);
+    });
+  const previewGestures = Gesture.Exclusive(zoomGesture, focusGesture);
+
+  const noCamera = !usingCamera2 && !vision.device && discoveryTimedOut;
+  const lensOptions = usingCamera2
+    ? camera2.rear.map((device, index) => ({
+        id: device.id,
+        label: `${camera2LensLabel(device, index)}${device.public ? '' : ' extra'}`,
+      }))
+    : vision.lenses.rear.map((device, index) => ({
+        id: device.id,
+        label: `Rear ${index + 1}${device.isVirtualDevice ? ' auto' : ''}`,
+      }));
+  const canFlip = usingCamera2
+    ? camera2.front !== undefined && camera2.rear.length > 0
+    : vision.lenses.front !== undefined && vision.lenses.rear.length > 0;
 
   return (
     <View style={[styles.screen, { paddingLeft: insets.left, paddingRight: insets.right }]}>
@@ -221,8 +333,8 @@ export function CameraScreen({ route, navigation }: CameraScreenProps) {
           hdrLocked={controlsBusy}
           onToggleHdr={() => {
             if (takingPhoto.current) return;
-            camera.retryCamera();
-            setHdrEnabled((current) => !current);
+            if (!usingCamera2) camera.retryCamera();
+            setRequestedHdr((current) => ({ ...current, [engine]: !current[engine] }));
           }}
           onNativeCamera={handleNativeCamera}
           nativeCameraBusy={nativeCameraBusy}
@@ -232,21 +344,27 @@ export function CameraScreen({ route, navigation }: CameraScreenProps) {
 
       <View
         style={styles.preview}
-        onLayout={({ nativeEvent: { layout: { width, height } } }) => {
+        onLayout={({
+          nativeEvent: {
+            layout: { width, height },
+          },
+        }) => {
           setReferenceViewport({ width, height });
         }}
       >
-        <GestureDetector gesture={zoomGesture}>
+        <GestureDetector gesture={previewGestures}>
           <View style={StyleSheet.absoluteFill}>
-            {camera.preview ? (
+            {usingCamera2 ? (
+              camera2.preview
+            ) : vision.preview ? (
               <NativePreviewView
-                key={camera.preview.id}
+                key={vision.preview.id}
                 style={StyleSheet.absoluteFill}
-                previewOutput={camera.preview.previewOutput}
+                previewOutput={vision.preview.previewOutput}
                 implementationMode="compatible"
                 resizeMode="cover"
-                onPreviewStarted={callback(camera.preview.onPreviewStarted)}
-                onPreviewStopped={callback(camera.preview.onPreviewStopped)}
+                onPreviewStarted={callback(vision.preview.onPreviewStarted)}
+                onPreviewStopped={callback(vision.preview.onPreviewStopped)}
               />
             ) : null}
           </View>
@@ -263,7 +381,12 @@ export function CameraScreen({ route, navigation }: CameraScreenProps) {
 
         {hasPermission && gridEnabled ? <GridOverlay /> : null}
 
-        {hasPermission && !camera.isReady && !camera.error && !noCamera && isFocused && !nativeCameraBusy ? (
+        {hasPermission &&
+        !camera.isReady &&
+        !camera.error &&
+        !noCamera &&
+        isFocused &&
+        !nativeCameraBusy ? (
           <View pointerEvents="none" style={styles.loading} accessibilityLiveRegion="polite">
             <ActivityIndicator color={colors.accent} />
             <Text style={styles.loadingLabel}>Starting camera…</Text>
@@ -277,7 +400,11 @@ export function CameraScreen({ route, navigation }: CameraScreenProps) {
         ) : null}
 
         {camera.error ? (
-          <Pressable accessibilityRole="button" style={styles.errorBanner} onPress={camera.retryCamera}>
+          <Pressable
+            accessibilityRole="button"
+            style={styles.errorBanner}
+            onPress={camera.retryCamera}
+          >
             <Text style={styles.errorText} numberOfLines={3}>
               {camera.error}
             </Text>
@@ -287,6 +414,54 @@ export function CameraScreen({ route, navigation }: CameraScreenProps) {
       </View>
 
       <View style={{ paddingBottom: insets.bottom }}>
+        {camera2.available && hasPermission ? (
+          <View style={styles.cameraStatus}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ disabled: controlsBusy }}
+              disabled={controlsBusy}
+              onPress={toggleEngine}
+              style={styles.diagnosticButton}
+            >
+              <Text style={styles.loadingLabel}>
+                {usingCamera2 ? 'Use VisionCamera' : 'Try Camera2'}
+              </Text>
+            </Pressable>
+            {usingCamera2 ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ disabled: controlsBusy }}
+                disabled={controlsBusy}
+                onPress={() => setOptionsVisible(true)}
+                style={styles.diagnosticButton}
+              >
+                <Text style={styles.loadingLabel}>Camera2 options</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
+        {usingCamera2 && selectedCamera ? (
+          <Text accessibilityLiveRegion="polite" style={styles.modeMessage}>
+            {camera2.evidence === 'jpeg'
+              ? 'JPEG saved on this input'
+              : camera2.evidence === 'preview'
+                ? 'Preview verified'
+                : camera2.evidence === 'opened'
+                  ? 'Device opened'
+                  : 'Characteristics available'}
+          </Text>
+        ) : null}
+        {engineMessage ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Dismiss camera message"
+            onPress={() => setEngineMessage(undefined)}
+          >
+            <Text accessibilityLiveRegion="polite" style={styles.modeMessage}>
+              {engineMessage}
+            </Text>
+          </Pressable>
+        ) : null}
         {diagnostics.canExport || zoomAvailable ? (
           <View style={styles.cameraStatus}>
             {zoomAvailable ? (
@@ -297,9 +472,10 @@ export function CameraScreen({ route, navigation }: CameraScreenProps) {
                 accessibilityState={{ disabled: !locked || controlsBusy || !camera.isReady }}
                 accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
                 onAccessibilityAction={({ nativeEvent }) => {
-                  if (locked && !controlsBusy) camera.setZoom(camera.readZoom() * (
-                    nativeEvent.actionName === 'increment' ? 1.25 : 0.8
-                  ));
+                  if (locked && !controlsBusy)
+                    camera.setZoom(
+                      camera.readZoom() * (nativeEvent.actionName === 'increment' ? 1.25 : 0.8),
+                    );
                 }}
                 style={styles.loadingLabel}
               >
@@ -307,33 +483,39 @@ export function CameraScreen({ route, navigation }: CameraScreenProps) {
               </Text>
             ) : null}
             {diagnostics.canExport ? (
-              <Pressable accessibilityRole="button" onPress={exportDiagnostics} style={styles.diagnosticButton}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={exportDiagnostics}
+                style={styles.diagnosticButton}
+              >
                 <Text style={styles.loadingLabel}>Diagnostics</Text>
               </Pressable>
             ) : null}
           </View>
         ) : null}
-        {camera.device?.position === 'back' ? (
+        {selectedCamera?.position === 'back' ? (
           <LensSelector
             options={lensOptions}
-            selectedId={camera.device.id}
+            selectedId={selectedCamera.id}
             disabled={controlsBusy}
             onSelect={(id) => {
-              if (takingPhoto.current || id === camera.device?.id) return;
+              if (takingPhoto.current || id === selectedCamera.id) return;
+              setFlash('off');
               camera.retryCamera();
-              setRearId(id);
+              if (usingCamera2) setCamera2Ids((current) => ({ ...current, back: id }));
+              else setVisionRearId(id);
             }}
           />
         ) : null}
-        {camera.hasPermission ? (
+        {vision.hasPermission ? (
           <CameraControls
             opacity={opacity}
             flash={flash}
             locked={locked}
             mirrored={mirrored}
             isCapturing={camera.isCapturing}
-            flashSupported={camera.device?.hasFlash === true}
-            canFlip={camera.lenses.front !== undefined && camera.lenses.rear.length > 0}
+            flashSupported={flashSupported}
+            canFlip={canFlip}
             switchingDisabled={controlsBusy}
             isReady={camera.isReady}
             onCycleFlash={handleCycleFlash}
@@ -353,20 +535,47 @@ export function CameraScreen({ route, navigation }: CameraScreenProps) {
               accessibilityRole="button"
               style={({ pressed }) => [styles.permissionButton, pressed && styles.pressed]}
               onPress={() => {
-                if (camera.canRequestPermission) {
-                  void camera.requestPermission();
+                if (vision.canRequestPermission) {
+                  void vision.requestPermission();
                 } else {
                   void Linking.openSettings();
                 }
               }}
             >
               <Text style={styles.permissionButtonLabel}>
-                {camera.canRequestPermission ? 'Allow camera' : 'Open settings'}
+                {vision.canRequestPermission ? 'Allow camera' : 'Open settings'}
               </Text>
             </Pressable>
           </View>
         )}
       </View>
+      {usingCamera2 ? (
+        <Camera2Options
+          visible={optionsVisible}
+          onClose={() => setOptionsVisible(false)}
+          onScan={() => {
+            void discoverCamera2(true);
+          }}
+          onRefreshPublic={() => {
+            void discoverCamera2(false);
+          }}
+          scanning={camera2.busy}
+          ready={camera2.isReady && !controlsBusy}
+          device={camera2.device}
+          additional={camera2.additional}
+          statusFor={camera2.statusFor}
+          onSelectInput={(input) => {
+            setFlash('off');
+            setCamera2Ids((current) => ({ ...current, [input.position]: input.id }));
+            setFacing(input.position);
+            setOptionsVisible(false);
+          }}
+          controls={camera2.controls}
+          onControls={camera2.updateSettings}
+          resolution={camera2.selectedResolution}
+          onResolution={camera2.setResolution}
+        />
+      ) : null}
     </View>
   );
 }
@@ -386,6 +595,12 @@ const styles = StyleSheet.create({
   loadingLabel: {
     ...typography.label,
     color: colors.textSecondary,
+  },
+  modeMessage: {
+    ...typography.caption,
+    color: colors.textSecondary,
+    backgroundColor: colors.hud,
+    paddingHorizontal: spacing.md,
   },
   cameraStatus: {
     backgroundColor: colors.hud,

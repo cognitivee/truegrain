@@ -1,6 +1,6 @@
 {
   "name": "rawpose",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "private": true,
   "description": "Pinterest-style pose and framing reference overlay for your camera.",
   "license": "MIT",
