@@ -12,6 +12,7 @@
     "prebuild": "expo prebuild --clean",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
+    "test": "node --test scripts/tests/*.test.mjs",
     "format": "prettier --write \"**/*.{ts,tsx,js,json,md}\"",
     "assets": "python3 scripts/generate-assets.py"
   },
