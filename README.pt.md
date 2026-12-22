@@ -4,7 +4,7 @@
 
 Aplicativo de câmera offline que sobrepõe uma imagem de referência semitransparente à visualização ao vivo da câmera para alinhar poses e enquadramentos antes do disparo. Tudo roda localmente no aparelho: sem conta, sem nuvem e sem uploads.
 
-[**Baixar APK (versão mais recente, arm64)**](https://github.com/cognitivee/truegrain/releases/latest) · [Todas as versões](https://github.com/cognitivee/truegrain/releases)
+[**Baixar o último APK publicado (PoseGhost 0.2.0, ARM64)**](https://github.com/cognitivee/truegrain/releases/latest) · [Todas as versões](https://github.com/cognitivee/truegrain/releases)
 
 
 ## Capturas de tela
@@ -24,7 +24,7 @@ A biblioteca de referências acompanha as cores do sistema Android em aparelhos 
 ### Instalar no Android
 1. Baixe o [APK](https://github.com/cognitivee/truegrain/releases/latest) no celular.
 2. Permita a instalação de fontes desconhecidas quando solicitado pelo navegador ou gerenciador de arquivos.
-3. Abra o **RawPose** e conceda acesso à câmera e às fotos.
+3. Abra o app e conceda acesso à câmera e às fotos. O APK histórico aparece como **PoseGhost**.
 
 **Requisitos:** Android 7.0+, CPU `arm64`. O tamanho do APK varia por versão (é necessário espaço adicional para instalar).
 
@@ -32,7 +32,7 @@ A biblioteca de referências acompanha as cores do sistema Android em aparelhos 
 1. **Escolha uma referência:** Selecione uma foto da galeria ou use uma das quatro ilustrações originais de poses.
 2. **Ajuste a sobreposição:** Arraste para mover, faça pinça para escalar e gire com dois dedos para rotacionar. Use o botão **espelhar** para fotos tiradas no espelho ou **reset** se a imagem sair da tela.
 3. **Regule a opacidade:** Reduza o controle deslizante (5%–95%) até conseguir se ver atrás do guia e **trave** a camada para evitar toques acidentais e liberar a pinça para o zoom da câmera.
-4. **Capture e compare:** Fotografe na resolução máxima suportada pelo sensor (com flash, grade de terços, troca de câmera frontal/traseira e HDR por hardware quando disponível). Compare o resultado com o controle antes/depois antes de salvar ou compartilhar. O comparador mantém a posição, escala, rotação e espelhamento da referência no momento da captura.
+4. **Capture e compare:** A câmera traseira abre primeiro quando disponível. Flash, seleção de câmeras traseiras, zoom e Ultra HDR dependem do dispositivo e da sessão negociada. Se a prévia falhar, use o botão da câmera do sistema. O comparador mantém a posição e o espelhamento da referência na captura.
 
 > **Dica:** Se o pipeline de câmera do seu aparelho apresentar problemas com a câmera personalizada, toque em **câmera nativa** na barra superior para delegar a captura ao aplicativo de câmera do sistema.
 
@@ -60,7 +60,7 @@ src/
 │   ├── GridOverlay.tsx        Guias da regra dos terços
 │   ├── OpacitySlider.tsx      Controle de opacidade da camada (5%–95%)
 │   └── TopToolbar.tsx         Voltar, HDR, grade e câmera nativa
-├── hooks/useProCamera.ts      Permissões, resolução máxima, HDR e captura
+├── hooks/useProCamera.ts      Permissões, ciclo da sessão, resolução negociada, HDR e captura
 ├── screens/                   ImportScreen, CameraScreen, CompareScreen
 ├── theme/                     Paleta de cores, tokens e tema de navegação
 └── types/                     Parâmetros de rotas e tipos de câmera/mídia
@@ -109,7 +109,9 @@ JAVA_HOME=/usr/lib/jvm/java-21-openjdk ./gradlew :app:assembleRelease -PreactNat
 Caminho de saída: `android/app/build/outputs/apk/release/app-release.apk`.
 
 ### Build na nuvem
-O GitHub Actions executa TypeScript, ESLint e Expo Doctor. O [workflow de APK de teste](https://github.com/cognitivee/truegrain/actions/workflows/build-android.yml) gera um APK ARM64 independente; baixe o ZIP na seção Artifacts da execução bem-sucedida (disponível por sete dias). Builds de teste usam assinatura de debug e não são versões oficiais.
+O GitHub Actions executa TypeScript, ESLint, testes de regressão, Expo Doctor e testes JVM do Android. O [workflow de APK de teste](https://github.com/cognitivee/truegrain/actions/workflows/build-android.yml) gera APKs ARM64 independentes e de depuração; baixe o ZIP na seção Artifacts da execução bem-sucedida (disponível por sete dias). Builds de teste usam assinatura de debug e não são versões oficiais.
+
+[Arquitetura da câmera e compatibilidade](docs/CAMERA_ARCHITECTURE.md) · [Testes no Windows com ADB](docs/TESTING_ANDROID.md)
 
 ---
 
@@ -128,7 +130,7 @@ O projeto usa o VisionCamera v5, cuja API muda em relação aos tutoriais da v4:
 
 ### Permissões e limitações
 - **Permissões:** Usa `CAMERA` e `READ_MEDIA_IMAGES` (Android) / `NSCameraUsageDescription` e `NSPhotoLibrary*UsageDescription` (iOS). O microfone é omitido porque não há gravação de vídeo.
-- **Limitações:** Apenas foto (sem vídeo, RAW ou rajada); o HDR depende do hardware informar `supportsPhotoHDR`; o APK compila apenas para `arm64-v8a`; iOS está configurado, mas não testado em hardware físico.
+- **Limitações:** Apenas foto (sem vídeo, RAW ou rajada); Ultra HDR depende da sessão de foto negociada; o APK compila apenas para `arm64-v8a`; iOS está configurado, mas não testado em hardware físico.
 - **Verificação:** Testado em um Motorola Edge 60 (Android) na resolução 4096×3072 (`npm run typecheck`, `npm run lint`).
 
 ## Contribuição e licença
