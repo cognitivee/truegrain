@@ -38,3 +38,8 @@ jobs:
 
       - name: Check Expo configuration
         run: npx --yes expo-doctor
+
+      - name: Verify the Android JavaScript bundle
+        run: |
+          npx expo export --platform android --output-dir "$RUNNER_TEMP/rawpose-export"
+          test -n "$(find "$RUNNER_TEMP/rawpose-export" -name '*.hbc' -print -quit)"
