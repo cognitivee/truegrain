@@ -95,3 +95,14 @@ export function createCameraOwnership() {
 const ownership = createCameraOwnership();
 export const runCameraOperation = ownership.run;
 export const acquireCameraEngine = ownership.acquire;
+
+// CameraX releases its use cases before the framework camera ID necessarily
+// becomes available. Let Camera2 wait on the actual availability callback.
+let lastVisionInput: string | undefined;
+export function rememberVisionInput(id: string) {
+  lastVisionInput = id;
+}
+
+export function previousVisionInput() {
+  return lastVisionInput ?? null;
+}

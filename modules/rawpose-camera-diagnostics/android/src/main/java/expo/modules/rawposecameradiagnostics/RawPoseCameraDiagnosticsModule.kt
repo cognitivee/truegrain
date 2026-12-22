@@ -35,8 +35,8 @@ class RawPoseCameraDiagnosticsModule : Module() {
       ) { "Camera discovery requires a resumed activity" }
       Camera2Inventory.find(cameraManager(), additional, refresh)
     }
-    AsyncFunction("setCamera2EnabledAsync") { enabled: Boolean, promise: Promise ->
-      Camera2Access.setEnabled(enabled, promise)
+    AsyncFunction("setCamera2EnabledAsync") { enabled: Boolean, previousInput: String?, promise: Promise ->
+      Camera2Access.setEnabled(cameraManager(), enabled, previousInput, promise)
     }.runOnQueue(Queues.MAIN)
     View(Camera2PreviewView::class) {
       Prop("cameraId") { view: Camera2PreviewView, id: String? -> view.setCameraId(id) }

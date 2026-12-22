@@ -29,6 +29,7 @@ import {
 import {
   acquireCameraEngine,
   runCameraOperation,
+  rememberVisionInput,
   createSessionToken,
   initialSession,
   releaseCameraSession,
@@ -221,6 +222,7 @@ export function useProCamera({ facing, rearId, isActive, hdrEnabled }: CameraOpt
         session.addOnStoppedListener(() => update('closed')),
         session.addOnErrorListener((error) => fail('error', error)),
       ];
+      if (Platform.OS === 'android') rememberVisionInput(device.id);
       [controller] = await session.configure([
         {
           input: device,

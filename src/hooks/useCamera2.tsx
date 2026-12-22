@@ -21,7 +21,11 @@ import {
   type Camera2Evidence,
   type Camera2Resolution,
 } from '@/utils/camera2Inventory';
-import { acquireCameraEngine, runCameraOperation } from '@/utils/cameraSession';
+import {
+  acquireCameraEngine,
+  previousVisionInput,
+  runCameraOperation,
+} from '@/utils/cameraSession';
 import { getZoomBounds } from '@/utils/cameraLenses';
 
 type Capture2 = Capture & { sceneApplied: boolean | null };
@@ -49,7 +53,7 @@ type PreviewHandle = Component<PreviewProps> & {
 };
 interface Camera2Module {
   discoverCamera2Async(additional: boolean, refresh: boolean): Promise<Camera2Candidate[]>;
-  setCamera2EnabledAsync(active: boolean): Promise<void>;
+  setCamera2EnabledAsync(active: boolean, previousInput: string | null): Promise<void>;
 }
 
 const registered =
@@ -133,9 +137,9 @@ export function useCamera2({
     let release: (() => Promise<void>) | undefined;
     void runCameraOperation(async () => {
       if (!current) return;
-      release = await acquireCameraEngine(() => module.setCamera2EnabledAsync(false));
+      release = await acquireCameraEngine(() => module.setCamera2EnabledAsync(false, null));
       if (!current) return;
-      await module.setCamera2EnabledAsync(true);
+      await module.setCamera2EnabledAsync(true, previousVisionInput());
       if (current) setEnabledToken(enableToken);
     }).catch((cause: unknown) => {
       if (!current) return;
@@ -302,7 +306,7 @@ export function useCamera2({
     setResolution: (size?: Camera2Resolution) =>
       setResolution(size && device ? { id: device.id, size } : undefined),
     async suspend() {
-      if (native) await runCameraOperation(() => native.setCamera2EnabledAsync(false));
+      if (native) await runCameraOperation(() => native.setCamera2EnabledAsync(false, null));
     },
     async capture(flash: FlashMode): Promise<Capture | undefined> {
       if (!isReady || !view.current || capturing.current) return;
