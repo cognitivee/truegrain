@@ -7,7 +7,7 @@
 - El disparador espera que la sesión abra y entregue un cuadro. La cámara del sistema toma el control tras liberar la sesión de RawPose.
 - El HUD distingue la configuración de Ultra HDR de los modos Camera2 que anuncia el equipo. Se conserva la ruta JPEG convencional.
 - Diagnóstico ADB bajo demanda con inventario Camera2, características de las cámaras, fases de sesión y latencia observada.
-- Se conservan el HUD Pro, la biblioteca de referencias Material 3 y los gestos y controles accesibles del overlay. La comparación guarda una copia de la colocación al disparar.
+- Se conservan el HUD Pro, la biblioteca de referencias Material 3 y los gestos y controles accesibles del overlay. La colocación permanece proporcional al cambiar el tamaño del visor y la comparación guarda una copia al disparar.
 - Paquetes actualizados a las versiones esperadas por Expo SDK 58. Se añadieron pruebas JS de lógica y componentes, pruebas JVM del diagnóstico y un APK debug como artefacto de CI.
 
 ## 0.2.0

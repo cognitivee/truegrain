@@ -187,7 +187,7 @@ export function CameraScreen({ route, navigation }: CameraScreenProps) {
   const handleFlipCamera = useCallback(() => {
     if (takingPhoto.current) return;
     camera.retryCamera();
-    setFacing(camera.device?.position === 'front' ? 'back' : 'front');
+    setFacing((current) => current === 'back' ? 'front' : 'back');
   }, [camera]);
 
   const handleResetOverlay = useCallback(() => {

@@ -5,11 +5,17 @@ interface Size {
   height: number;
 }
 
-export function projectReference(
-  transform: OverlayTransform,
-  viewport: Size,
-  frame: Size,
-) {
+export function normalizeReferenceOffset(pixels: number, extent: number) {
+  'worklet';
+  return pixels / Math.max(extent, 1);
+}
+
+export function referenceOffsetToPixels(offset: number, extent: number) {
+  'worklet';
+  return offset * extent;
+}
+
+export function projectReference(transform: OverlayTransform, viewport: Size, frame: Size) {
   // The live camera center-covers the photo. Reverse that crop using one
   // scale for both axes, including the original reference's contain box.
   const fit = Math.min(frame.width / viewport.width, frame.height / viewport.height);
@@ -20,8 +26,8 @@ export function projectReference(
     height,
     left: (frame.width - width) / 2,
     top: (frame.height - height) / 2,
-    translateX: transform.translateX * width,
-    translateY: transform.translateY * height,
+    translateX: referenceOffsetToPixels(transform.translateX, width),
+    translateY: referenceOffsetToPixels(transform.translateY, height),
   };
 }
 
@@ -29,8 +35,7 @@ export function snapshotReference(transform: OverlayTransform, mirrored: boolean
   return {
     referenceTransform: { ...transform },
     referenceMirrored: mirrored,
-    referenceViewport: viewport && viewport.width > 0 && viewport.height > 0
-      ? { ...viewport }
-      : undefined,
+    referenceViewport:
+      viewport && viewport.width > 0 && viewport.height > 0 ? { ...viewport } : undefined,
   };
 }

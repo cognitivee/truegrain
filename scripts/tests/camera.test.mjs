@@ -16,7 +16,12 @@ import {
   sessionPhase,
   updateCameraSession,
 } from '../../src/utils/cameraSession.ts';
-import { projectReference, snapshotReference } from '../../src/utils/comparisonGeometry.ts';
+import {
+  normalizeReferenceOffset,
+  projectReference,
+  referenceOffsetToPixels,
+  snapshotReference,
+} from '../../src/utils/comparisonGeometry.ts';
 import { photoHdrStatus } from '../../src/utils/photoHdr.ts';
 
 const rear = { id: '0', position: 'back', type: 'wide-angle', isVirtualDevice: false };
@@ -209,4 +214,12 @@ test('diagnostic classification cannot return private paths or vendor identifier
   assert.equal(diagnosticCameraId('vendor:private-id'), null);
   assert.equal(cameraErrorReason(new Error('Cannot bind at /private/path.jpeg')), 'configuration');
   assert.equal(cameraErrorReason(new Error('data at /private/path.jpeg')), 'camera-error');
+});
+
+test('reference placement remains proportional when switching cameras changes the preview height', () => {
+  const offset = normalizeReferenceOffset(144, 576);
+  assert.equal(offset, 0.25);
+  assert.equal(referenceOffsetToPixels(offset, 576), 144);
+  assert.equal(referenceOffsetToPixels(offset, 720), 180);
+  assert.equal(normalizeReferenceOffset(0, 0), 0);
 });
